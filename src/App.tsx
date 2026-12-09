@@ -9,14 +9,15 @@ import { computeAllLayouts, computeExportBounds } from './layout/compute';
 import { hitTestAll, containerToStage, stageToContainer, findDropTarget } from './layout/hitTest';
 import { drawDiagram } from './canvas/draw';
 import type { CauseGroupRef, CatGroupRef } from './canvas/draw';
-import type { DiagramAction, DiagramLayout, EditingState } from './types';
+import type { DiagramAction, DiagramLayout, EditingState, HitResultWithDiagram } from './types';
 
 import { handleImportJSON } from './export/json';
 import Toolbar from './components/Toolbar';
 import EditorPopup from './components/EditorPopup';
+import ContextMenu from './components/ContextMenu';
+import type { ContextMenuState } from './components/ContextMenu';
 import StatusBar from './components/StatusBar';
 import Welcome from './components/Welcome';
-import ZoomControls from './components/ZoomControls';
 
 import './App.css';
 
@@ -27,6 +28,7 @@ export default function App() {
   const [zoom, setZoom] = useState(100);
   const [activeDiagramId, setActiveDiagramId] = useState<number | null>(null);
   const [exportOpen, setExportOpen] = useState(false);
+  const [ctxMenu, setCtxMenu] = useState<ContextMenuState | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<Konva.Stage | null>(null);
   const diagramGroupsRef = useRef<Record<number, Konva.Group>>({});
@@ -76,7 +78,8 @@ export default function App() {
     return () => window.removeEventListener('keydown', h);
   }, [editing, activeDiagramId]);
 
-  const layouts = useMemo(() => computeAllLayouts(present), [present]);
+  const allLayouts = useMemo(() => computeAllLayouts(present), [present]);
+  const layouts = useMemo(() => allLayouts.filter(l => l.diagramId === activeDiagramId), [allLayouts, activeDiagramId]);
 
   const causeGroupsRef = useRef<Record<number, CauseGroupRef>>({});
   const catGroupsRef = useRef<Record<number, CatGroupRef>>({});
@@ -124,15 +127,22 @@ export default function App() {
 
   const prevDiagramCount = useRef(present.diagrams.length);
   useEffect(() => {
-    if (present.diagrams.length > prevDiagramCount.current) fitView();
+    if (present.diagrams.length > prevDiagramCount.current) setTimeout(fitView, 30);
     prevDiagramCount.current = present.diagrams.length;
   }, [present.diagrams.length, fitView]);
+
+  const prevActiveId = useRef(activeDiagramId);
+  useEffect(() => {
+    if (prevActiveId.current !== activeDiagramId && activeDiagramId != null) setTimeout(fitView, 30);
+    prevActiveId.current = activeDiagramId;
+  }, [activeDiagramId, fitView]);
 
   // Draw canvas
   useEffect(() => {
     const stage = stageRef.current;
     if (!stage) return;
-    drawDiagram(stage, layouts, present.diagrams, theme, causeGroupsRef, diagramGroupsRef, activeDiagramId, catGroupsRef);
+    const visibleDiagrams = layouts.map(l => present.diagrams.find(d => d.id === l.diagramId)!).filter(Boolean);
+    drawDiagram(stage, layouts, visibleDiagrams, theme, causeGroupsRef, diagramGroupsRef, activeDiagramId, catGroupsRef);
     const layer = stage.findOne('Layer');
     if (layer) {
       const indGroup = new Konva.Group({ visible: false, listening: false });
@@ -366,6 +376,7 @@ export default function App() {
       const sp = containerToStage(stage, cx, cy);
       const hit = hitTestAll(layouts, sp.x, sp.y);
       const containerW = el.clientWidth;
+      setCtxMenu(null);
       if (!hit) { setEditing(null); setExportOpen(false); return; }
 
       const diagramId = hit.diagramId;
@@ -394,17 +405,31 @@ export default function App() {
       }
     };
 
+    const onContextMenu = (e: MouseEvent) => {
+      e.preventDefault();
+      const stage = stageRef.current;
+      if (!stage) return;
+      const { x: cx, y: cy } = getContainerXY(e);
+      const sp = containerToStage(stage, cx, cy);
+      const hit = hitTestAll(layouts, sp.x, sp.y);
+      if (!hit) { setCtxMenu(null); return; }
+      setCtxMenu({ x: e.clientX, y: e.clientY, hit });
+      setActiveDiagramId(hit.diagramId);
+    };
+
     el.addEventListener('wheel', onWheel, { passive: false });
     el.addEventListener('mousedown', onMouseDown);
     window.addEventListener('mousemove', onMouseMove);
     window.addEventListener('mouseup', onMouseUp);
     el.addEventListener('click', onClick);
+    el.addEventListener('contextmenu', onContextMenu);
     return () => {
       el.removeEventListener('wheel', onWheel);
       el.removeEventListener('mousedown', onMouseDown);
       window.removeEventListener('mousemove', onMouseMove);
       window.removeEventListener('mouseup', onMouseUp);
       el.removeEventListener('click', onClick);
+      el.removeEventListener('contextmenu', onContextMenu);
     };
   }, [present, layouts]);
 
@@ -440,6 +465,33 @@ export default function App() {
 
   const editingDiagram = editing ? present.diagrams.find(d => d.id === editing.diagramId) : null;
 
+  const openEditorForHit = useCallback((hit: HitResultWithDiagram) => {
+    const stage = stageRef.current;
+    const el = containerRef.current;
+    if (!stage || !el) return;
+    const diagramId = hit.diagramId;
+    const diagram = present.diagrams.find(d => d.id === diagramId);
+    const lay = layouts.find(l => l.diagramId === diagramId);
+    if (!diagram || !lay) return;
+    const containerW = el.clientWidth;
+    if (hit.type === 'problem') {
+      const p = stageToContainer(stage, lay.ox + lay.HEAD_X, lay.oy + lay.SY + lay.CR + 10);
+      setEditing({ type: 'problem', diagramId, value: diagram.problem, x: p.x, y: p.y, containerW });
+    } else if (hit.type === 'category') {
+      const cat = diagram.categories.find(c => c.id === hit.catId);
+      const lCat = lay.cats.find(c => c.id === hit.catId);
+      if (!cat || !lCat) return;
+      const p = stageToContainer(stage, lay.ox + lCat.cx, lay.oy + lCat.bcy + (lCat.up ? 24 : -24));
+      setEditing({ type: 'category', id: hit.catId, diagramId, value: cat.name, x: p.x - 60, y: p.y, above: !lCat.up, containerW });
+    } else if (hit.type === 'cause') {
+      const cat = diagram.categories.find(c => c.id === hit.catId);
+      const cause = cat?.causes.find(c => c.id === hit.causeId);
+      if (!cause) return;
+      const p = stageToContainer(stage, lay.ox + hit.x, lay.oy + hit.y + 15);
+      setEditing({ type: 'cause', id: hit.causeId, catId: hit.catId, diagramId, value: cause.text, x: p.x - 20, y: p.y, containerW });
+    }
+  }, [present, layouts]);
+
   return (
     <div className="app">
       <Toolbar
@@ -447,7 +499,7 @@ export default function App() {
         canUndo={canUndo}
         canRedo={canRedo}
         activeDiagramId={activeDiagramId}
-        layouts={layouts}
+        layouts={allLayouts}
         present={present}
         theme={theme}
         themeMode={themeMode}
@@ -456,13 +508,31 @@ export default function App() {
         setExportOpen={setExportOpen}
       />
 
+      {present.diagrams.length > 0 && (
+        <div className="tabbar">
+          {present.diagrams.map(d => (
+            <button
+              key={d.id}
+              className={`tab${d.id === activeDiagramId ? ' active' : ''}`}
+              onClick={() => setActiveDiagramId(d.id)}
+            >
+              {d.problem || 'Untitled'}
+              {present.diagrams.length > 1 && (
+                <span
+                  className="tab-close"
+                  onClick={e => { e.stopPropagation(); dispatch({ type: 'REMOVE_DIAGRAM', diagramId: d.id }); }}
+                >&#x2715;</span>
+              )}
+            </button>
+          ))}
+          <button className="tab-add" onClick={() => dispatch({ type: 'ADD_DIAGRAM' })} title="New fishbone">+</button>
+        </div>
+      )}
+
       <div style={{ flex: 1, position: 'relative', overflow: 'hidden', minHeight: 0 }}>
         <div className="canvas-wrap" ref={containerRef} />
         {present.diagrams.length === 0 && (
           <Welcome dispatch={dispatch} onImport={() => importRef.current?.click()} />
-        )}
-        {present.diagrams.length > 0 && (
-          <ZoomControls zoom={zoom} zoomBy={zoomBy} fitView={fitView} />
         )}
         {editing && editingDiagram && (
           <EditorPopup
@@ -473,9 +543,18 @@ export default function App() {
             onSwitchCause={handleSwitchCause}
           />
         )}
+        {ctxMenu && (
+          <ContextMenu
+            menu={ctxMenu}
+            diagrams={present.diagrams}
+            dispatch={dispatch}
+            onClose={() => setCtxMenu(null)}
+            onEdit={() => openEditorForHit(ctxMenu.hit)}
+          />
+        )}
       </div>
 
-      <StatusBar diagrams={present.diagrams} />
+      <StatusBar diagrams={present.diagrams} zoom={zoom} zoomBy={zoomBy} fitView={fitView} />
       <input ref={importRef} type="file" accept=".json" style={{ display: 'none' }} onChange={async (e) => {
         const file = e.target.files?.[0];
         if (!file) return;

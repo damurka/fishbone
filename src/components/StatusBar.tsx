@@ -2,33 +2,31 @@ import type { Diagram } from '../types';
 
 interface Props {
   diagrams: Diagram[];
+  zoom: number;
+  zoomBy: (factor: number) => void;
+  fitView: () => void;
 }
 
-export default function StatusBar({ diagrams }: Props) {
-  const allCauses = diagrams.flatMap(d => d.categories.flatMap(c => c.causes));
-  const easyC = allCauses.filter(c => c.modifiability === 'easy').length;
-  const partC = allCauses.filter(c => c.modifiability === 'partial').length;
-  const hardC = allCauses.filter(c => c.modifiability === 'hard').length;
-  const highC = allCauses.filter(c => c.highImpact).length;
-  const critCount = diagrams.filter(d => d.criticalRootCauseId).length;
-
+export default function StatusBar({ diagrams, zoom, zoomBy, fitView }: Props) {
   return (
     <div className="status-bar">
-      <span className="stat">{diagrams.length} fishbone{diagrams.length !== 1 ? 's' : ''}</span>
-      <span className="stat">
-        <span className="stat-dot" style={{ background: 'var(--easy)' }} />
-        Easy <b>{easyC}</b>
-      </span>
-      <span className="stat">
-        <span className="stat-dot" style={{ background: 'var(--partial)' }} />
-        Partial <b>{partC}</b>
-      </span>
-      <span className="stat">
-        <span className="stat-dot" style={{ background: 'var(--hard)' }} />
-        Hard <b>{hardC}</b>
-      </span>
-      {highC > 0 && <span className="stat" style={{ color: 'var(--hard)', fontWeight: 600 }}>&#x2B2D; High Impact <b>{highC}</b></span>}
-      {critCount > 0 && <span className="crit-tag">&#x2605; {critCount} Critical Root</span>}
+      <div className="legend">
+        <span className="legend-label">Modifiability:</span>
+        <div className="legend-item"><span className="legend-dot" style={{ background: 'var(--easy)' }} /> Easy</div>
+        <div className="legend-item"><span className="legend-dot" style={{ background: 'var(--partial)' }} /> Partial</div>
+        <div className="legend-item"><span className="legend-dot" style={{ background: 'var(--hard)' }} /> Hard</div>
+      </div>
+      <div className="legend-item" style={{ color: 'var(--hard)' }}>&#x2B2D; High Impact</div>
+
+      <div className="status-spacer" />
+
+      <div className="status-zoom">
+        <button className="status-zoom-btn" onClick={() => zoomBy(1 / 1.25)}>{'−'}</button>
+        <span className="status-zoom-pct">{zoom}%</span>
+        <button className="status-zoom-btn" onClick={() => zoomBy(1.25)}>+</button>
+        <div className="status-zoom-sep" />
+        <button className="status-zoom-btn" onClick={fitView} title="Fit to view" style={{ fontSize: 11, fontWeight: 600 }}>Fit</button>
+      </div>
     </div>
   );
 }

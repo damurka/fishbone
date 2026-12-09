@@ -1,5 +1,5 @@
 import Konva from 'konva';
-import { FONT, MOD } from '../constants';
+import { FONT, FONT_HEADING, MOD } from '../constants';
 import { computeExportBounds } from '../layout/compute';
 import type { Diagram, DiagramLayout, Theme } from '../types';
 
@@ -41,34 +41,35 @@ export function drawDiagram(
     const { W, H, SY, TAIL, HEAD_X, CR, divX, cats } = layout;
 
     if (layouts.length > 1 && layout.diagramId === activeDiagramId) {
-      dg.add(new Konva.Rect({ x: -4, y: -4, width: W + 8, height: H + 8, stroke: theme.accent, strokeWidth: 2, dash: [10, 5], cornerRadius: 8, listening: NL }));
+      dg.add(new Konva.Rect({ x: -4, y: -4, width: W + 8, height: H + 8, stroke: theme.accent, strokeWidth: 1.5, dash: [8, 4], cornerRadius: 10, listening: NL }));
     }
     if (layouts.length > 1) {
-      dg.add(new Konva.Text({ x: 12, y: -18, text: 'Fishbone ' + (idx + 1), fontSize: 10, fontFamily: FONT, fontStyle: 'bold', fill: theme.fg3, listening: NL }));
+      dg.add(new Konva.Text({ x: 12, y: -20, text: 'Fishbone ' + (idx + 1), fontSize: 10, fontFamily: FONT_HEADING, fontStyle: 'bold', fill: theme.fg3, listening: NL }));
     }
 
-    dg.add(new Konva.Text({ x: 0, y: 8, width: divX, text: 'ROOT CAUSES', fontSize: 11, fontFamily: FONT, fontStyle: 'bold', fill: theme.fg3, align: 'center', letterSpacing: 2, listening: NL }));
-    dg.add(new Konva.Text({ x: divX, y: 8, width: W - divX, text: 'PRIMARY CAUSE', fontSize: 11, fontFamily: FONT, fontStyle: 'bold', fill: theme.fg3, align: 'center', letterSpacing: 2, listening: NL }));
+    dg.add(new Konva.Text({ x: 0, y: 8, width: divX, text: 'ROOT CAUSES', fontSize: 10, fontFamily: FONT_HEADING, fontStyle: 'bold', fill: theme.fg3, align: 'center', letterSpacing: 2.5, listening: NL }));
+    dg.add(new Konva.Text({ x: divX, y: 8, width: W - divX, text: 'PRIMARY CAUSE', fontSize: 10, fontFamily: FONT_HEADING, fontStyle: 'bold', fill: theme.fg3, align: 'center', letterSpacing: 2.5, listening: NL }));
     dg.add(new Konva.Line({ points: [divX, 28, divX, H - 10], stroke: theme.border, strokeWidth: 1, dash: [6, 4], listening: NL }));
 
     dg.add(new Konva.Line({ points: [TAIL + 8, SY, TAIL - 28, SY - 32, TAIL - 2, SY, TAIL - 28, SY + 32], fill: theme.str, closed: true, listening: NL }));
     dg.add(new Konva.Arrow({ points: [TAIL + 5, SY, HEAD_X - CR, SY], pointerLength: 20, pointerWidth: 14, fill: theme.str, stroke: theme.str, strokeWidth: 7, lineCap: 'round', listening: NL }));
 
     dg.add(new Konva.Circle({ x: HEAD_X, y: SY, radius: CR, fill: theme.str, listening: NL }));
+    dg.add(new Konva.Circle({ x: HEAD_X, y: SY, radius: CR + 3, stroke: theme.accent, strokeWidth: 2.5, fill: undefined as unknown as string, listening: NL }));
     const probWords = (state.problem || 'Problem').split(' ');
     const probLines: string[] = []; let cur = '';
     for (const w of probWords) { const t = cur ? cur + ' ' + w : w; if (t.length * 8 > CR * 1.5 && cur) { probLines.push(cur); cur = w; } else cur = t; }
     if (cur) probLines.push(cur);
     probLines.forEach((ln, i) => {
-      dg.add(new Konva.Text({ x: HEAD_X - CR, y: SY + (i - (probLines.length - 1) / 2) * 18 - 7, text: ln, fontSize: 14, fontFamily: FONT, fontStyle: 'bold', fill: theme.onStr, align: 'center', width: CR * 2, listening: NL }));
+      dg.add(new Konva.Text({ x: HEAD_X - CR, y: SY + (i - (probLines.length - 1) / 2) * 18 - 7, text: ln, fontSize: 14, fontFamily: FONT_HEADING, fontStyle: 'bold', fill: theme.onStr, align: 'center', width: CR * 2, listening: NL }));
     });
 
     cats.forEach(cat => {
       const catGroup = new Konva.Group({ listening: NL });
       catGroup.add(new Konva.Arrow({ points: [cat.bsx, cat.bsy, cat.bex, cat.bey], pointerLength: 13, pointerWidth: 10, fill: theme.str, stroke: theme.str, strokeWidth: 3, lineCap: 'round', listening: NL }));
       catGroup.add(new Konva.Circle({ x: cat.bex, y: SY, radius: 5, fill: theme.str, listening: NL }));
-      catGroup.add(new Konva.Rect({ x: cat.cx - cat.bw / 2, y: cat.bcy - 18, width: cat.bw, height: 36, cornerRadius: 18, fill: theme.str, listening: NL }));
-      catGroup.add(new Konva.Text({ x: cat.cx - cat.bw / 2, y: cat.bcy - 7, text: cat.name.toUpperCase(), fontSize: 13, fontFamily: FONT, fontStyle: 'bold', fill: theme.onStr, align: 'center', width: cat.bw, letterSpacing: 0.6, listening: NL }));
+      catGroup.add(new Konva.Rect({ x: cat.cx - cat.bw / 2 - 2, y: cat.bcy - 18, width: cat.bw + 4, height: 36, cornerRadius: 18, stroke: theme.str, strokeWidth: 2, fill: theme.surface, listening: NL }));
+      catGroup.add(new Konva.Text({ x: cat.cx - cat.bw / 2, y: cat.bcy - 7, text: cat.name.toUpperCase(), fontSize: 12, fontFamily: FONT_HEADING, fontStyle: 'bold', fill: theme.str, align: 'center', width: cat.bw, letterSpacing: 0.8, listening: NL }));
       if (catGroupsRef) catGroupsRef.current[cat.id] = { group: catGroup, ox: layout.ox, oy: layout.oy };
 
       cat.causes.forEach(cause => {

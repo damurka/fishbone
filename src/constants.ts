@@ -1,6 +1,7 @@
 import type { Theme } from './types';
 
-export const FONT = "'DM Sans', system-ui, sans-serif";
+export const FONT = "'Inter', system-ui, sans-serif";
+export const FONT_HEADING = "'Space Grotesk', 'Inter', system-ui, sans-serif";
 
 export const MOD: Record<string, { label: string; color: (t: Theme) => string }> = {
   easy:    { label: 'Easy',    color: t => t.easy },
