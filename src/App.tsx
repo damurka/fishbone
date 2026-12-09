@@ -2,7 +2,7 @@ import { useState, useReducer, useRef, useEffect, useCallback, useMemo } from 'r
 import Konva from 'konva';
 import { FONT } from './constants';
 import { THEMES } from './themes';
-import { THEME_KEY } from './state/storage';
+import { THEME_KEY, ACTIVE_TAB_KEY } from './state/storage';
 import { loadState, saveState } from './state/storage';
 import { undoReducer } from './state/reducer';
 import { computeAllLayouts, computeExportBounds } from './layout/compute';
@@ -26,7 +26,11 @@ export default function App() {
   const canUndo = past.length > 0, canRedo = future.length > 0;
   const [editing, setEditing] = useState<EditingState | null>(null);
   const [zoom, setZoom] = useState(100);
-  const [activeDiagramId, setActiveDiagramId] = useState<number | null>(null);
+  const [activeDiagramId, setActiveDiagramId] = useState<number | null>(() => {
+    const saved = localStorage.getItem(ACTIVE_TAB_KEY);
+    if (saved) { const id = Number(saved); if (!isNaN(id)) return id; }
+    return null;
+  });
   const [exportOpen, setExportOpen] = useState(false);
   const [ctxMenu, setCtxMenu] = useState<ContextMenuState | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -59,6 +63,7 @@ export default function App() {
   const cycleTheme = useCallback(() => setThemeMode(m => m === 'auto' ? 'light' : m === 'light' ? 'dark' : 'auto'), []);
 
   useEffect(() => { saveState(present); }, [present]);
+  useEffect(() => { if (activeDiagramId != null) localStorage.setItem(ACTIVE_TAB_KEY, String(activeDiagramId)); }, [activeDiagramId]);
 
   // Keyboard shortcuts
   useEffect(() => {

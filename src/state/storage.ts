@@ -3,6 +3,7 @@ import type { AppState } from '../types';
 
 export const STORAGE_KEY = 'fishbone-data';
 export const THEME_KEY = 'fishbone-theme';
+export const ACTIVE_TAB_KEY = 'fishbone-active-tab';
 
 const init: AppState = { diagrams: [] };
 

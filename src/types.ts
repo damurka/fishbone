@@ -86,6 +86,7 @@ export interface Theme {
   fg3: string;
   border: string;
   str: string;
+  strFill: string;
   onStr: string;
   easy: string;
   partial: string;
