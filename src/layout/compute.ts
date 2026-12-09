@@ -3,13 +3,18 @@ import type { CategoryLayout, CauseLayout, Diagram, DiagramLayout, ExportBounds,
 const LEAN = 25 * Math.PI / 180;
 
 export function computeLayout(diagram: Diagram): Omit<DiagramLayout, 'diagramId' | 'ox' | 'oy'> {
-  const H = 700;
   const catsWithSide = diagram.categories.map((cat, i) => ({
     ...cat,
     side: cat.side || (i % 2 === 0 ? 'top' as const : 'bottom' as const),
   }));
   const topCats = catsWithSide.filter(c => c.side === 'top');
   const botCats = catsWithSide.filter(c => c.side === 'bottom');
+  const maxTopCauses = topCats.reduce((m, c) => Math.max(m, c.causes.length), 0);
+  const maxBotCauses = botCats.reduce((m, c) => Math.max(m, c.causes.length), 0);
+  const MIN_CAUSE_SPACING = 32;
+  const minHalfTop = Math.max(250, maxTopCauses * MIN_CAUSE_SPACING + 100);
+  const minHalfBot = Math.max(250, maxBotCauses * MIN_CAUSE_SPACING + 100);
+  const H = Math.max(700, (minHalfTop + minHalfBot));
   const maxPerSide = Math.max(topCats.length, botCats.length, 1);
   const W = Math.max(1200, maxPerSide * 340 + 380);
   const SY = H / 2;
@@ -19,6 +24,7 @@ export function computeLayout(diagram: Diagram): Omit<DiagramLayout, 'diagramId'
   const divX = SP_E + 10;
   const AREA_L = TAIL + 60, AREA_W = SP_E - AREA_L - 40;
   const TOP = 52, BOT = H - 52, BH = 36, CL = 130;
+  const CAUSE_STOP = 20;
 
   function layoutSide(sideCats: typeof catsWithSide, up: boolean): CategoryLayout[] {
     const n = sideCats.length;
@@ -34,8 +40,9 @@ export function computeLayout(diagram: Diagram): Omit<DiagramLayout, 'diagramId'
       const bw = Math.max(cat.name.length * 9.5 + 36, 100);
       const nc = cat.causes.length;
       const margin = Math.min(30, vd * 0.1);
+      const usableVd = vd - CAUSE_STOP;
       const causes: CauseLayout[] = cat.causes.map((cause, j) => {
-        const frac = nc === 1 ? 0.45 : (margin + j * (vd - 2 * margin) / (nc - 1)) / vd;
+        const frac = nc === 1 ? 0.45 : (margin + j * (usableVd - 2 * margin) / Math.max(nc - 1, 1)) / vd;
         const cy = bsy + frac * (bey - bsy);
         const boneX = bsx + frac * (bex - bsx);
         return { ...cause, catId: cat.id, cy, endX: boneX, startX: boneX - CL };

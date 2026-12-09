@@ -136,6 +136,13 @@ export default function App() {
     prevDiagramCount.current = present.diagrams.length;
   }, [present.diagrams.length, fitView]);
 
+  const prevLayoutKey = useRef('');
+  useEffect(() => {
+    const key = layouts.map(l => `${l.diagramId}:${l.W}x${l.H}:${l.cats.reduce((s, c) => s + c.causes.length, 0)}`).join('|');
+    if (prevLayoutKey.current && prevLayoutKey.current !== key) setTimeout(fitView, 30);
+    prevLayoutKey.current = key;
+  }, [layouts, fitView]);
+
   const prevActiveId = useRef(activeDiagramId);
   useEffect(() => {
     if (prevActiveId.current !== activeDiagramId && activeDiagramId != null) setTimeout(fitView, 30);
@@ -422,12 +429,88 @@ export default function App() {
       setActiveDiagramId(hit.diagramId);
     };
 
+    let lastTouchDist = 0;
+    let lastTouchCenter = { x: 0, y: 0 };
+    let touchPanning = false;
+    let touchStart = { x: 0, y: 0 };
+    let touchStartTime = 0;
+    let touchMoved = false;
+
+    const getTouchXY = (t: Touch) => {
+      const rect = el.getBoundingClientRect();
+      return { x: t.clientX - rect.left, y: t.clientY - rect.top };
+    };
+
+    const onTouchStart = (e: TouchEvent) => {
+      const stage = stageRef.current;
+      if (!stage) return;
+      if (e.touches.length === 2) {
+        e.preventDefault();
+        const dx = e.touches[1].clientX - e.touches[0].clientX;
+        const dy = e.touches[1].clientY - e.touches[0].clientY;
+        lastTouchDist = Math.sqrt(dx * dx + dy * dy);
+        lastTouchCenter = { x: (e.touches[0].clientX + e.touches[1].clientX) / 2, y: (e.touches[0].clientY + e.touches[1].clientY) / 2 };
+        touchPanning = false;
+      } else if (e.touches.length === 1) {
+        touchPanning = true;
+        touchStart = { x: e.touches[0].clientX - stage.x(), y: e.touches[0].clientY - stage.y() };
+        touchStartTime = Date.now();
+        touchMoved = false;
+      }
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      const stage = stageRef.current;
+      if (!stage) return;
+      if (e.touches.length === 2) {
+        e.preventDefault();
+        const dx = e.touches[1].clientX - e.touches[0].clientX;
+        const dy = e.touches[1].clientY - e.touches[0].clientY;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+        const center = { x: (e.touches[0].clientX + e.touches[1].clientX) / 2, y: (e.touches[0].clientY + e.touches[1].clientY) / 2 };
+        if (lastTouchDist > 0) {
+          const rect = el.getBoundingClientRect();
+          const cx = center.x - rect.left, cy = center.y - rect.top;
+          const oldScale = stage.scaleX();
+          const mp = { x: (cx - stage.x()) / oldScale, y: (cy - stage.y()) / oldScale };
+          const newScale = Math.max(0.2, Math.min(3, oldScale * (dist / lastTouchDist)));
+          stage.scale({ x: newScale, y: newScale });
+          const panDx = center.x - lastTouchCenter.x, panDy = center.y - lastTouchCenter.y;
+          stage.position({ x: cx - mp.x * newScale + panDx, y: cy - mp.y * newScale + panDy });
+          setZoom(Math.round(newScale * 100));
+          stage.batchDraw();
+        }
+        lastTouchDist = dist;
+        lastTouchCenter = center;
+        touchPanning = false;
+      } else if (e.touches.length === 1 && touchPanning) {
+        stage.position({ x: e.touches[0].clientX - touchStart.x, y: e.touches[0].clientY - touchStart.y });
+        stage.batchDraw();
+        touchMoved = true;
+      }
+    };
+
+    const onTouchEnd = (e: TouchEvent) => {
+      if (e.touches.length === 0 && !touchMoved && Date.now() - touchStartTime < 300) {
+        const ct = e.changedTouches[0];
+        if (ct) {
+          const synth = new MouseEvent('click', { clientX: ct.clientX, clientY: ct.clientY, bubbles: true });
+          el.dispatchEvent(synth);
+        }
+      }
+      if (e.touches.length < 2) lastTouchDist = 0;
+      if (e.touches.length === 0) touchPanning = false;
+    };
+
     el.addEventListener('wheel', onWheel, { passive: false });
     el.addEventListener('mousedown', onMouseDown);
     window.addEventListener('mousemove', onMouseMove);
     window.addEventListener('mouseup', onMouseUp);
     el.addEventListener('click', onClick);
     el.addEventListener('contextmenu', onContextMenu);
+    el.addEventListener('touchstart', onTouchStart, { passive: false });
+    el.addEventListener('touchmove', onTouchMove, { passive: false });
+    el.addEventListener('touchend', onTouchEnd);
     return () => {
       el.removeEventListener('wheel', onWheel);
       el.removeEventListener('mousedown', onMouseDown);
@@ -435,6 +518,9 @@ export default function App() {
       window.removeEventListener('mouseup', onMouseUp);
       el.removeEventListener('click', onClick);
       el.removeEventListener('contextmenu', onContextMenu);
+      el.removeEventListener('touchstart', onTouchStart);
+      el.removeEventListener('touchmove', onTouchMove);
+      el.removeEventListener('touchend', onTouchEnd);
     };
   }, [present, layouts]);
 
