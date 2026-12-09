@@ -49,7 +49,7 @@ export function drawDiagram(
 
     dg.add(new Konva.Text({ x: 0, y: 8, width: divX, text: 'ROOT CAUSES', fontSize: 10, fontFamily: FONT_HEADING, fontStyle: 'bold', fill: theme.fg3, align: 'center', letterSpacing: 2.5, listening: NL }));
     dg.add(new Konva.Text({ x: divX, y: 8, width: W - divX, text: 'PRIMARY CAUSE', fontSize: 10, fontFamily: FONT_HEADING, fontStyle: 'bold', fill: theme.fg3, align: 'center', letterSpacing: 2.5, listening: NL }));
-    dg.add(new Konva.Line({ points: [divX, 28, divX, H - 10], stroke: theme.border, strokeWidth: 1, dash: [6, 4], listening: NL }));
+    dg.add(new Konva.Line({ points: [divX, 28, divX, H - 10], stroke: theme.fg3, strokeWidth: 1, dash: [6, 4], listening: NL }));
 
     dg.add(new Konva.Line({ points: [TAIL + 8, SY, TAIL - 28, SY - 32, TAIL - 2, SY, TAIL - 28, SY + 32], fill: theme.strFill, closed: true, listening: NL }));
     dg.add(new Konva.Arrow({ points: [TAIL + 5, SY, HEAD_X - CR, SY], pointerLength: 20, pointerWidth: 14, fill: theme.strFill, stroke: theme.strFill, strokeWidth: 7, lineCap: 'round', listening: NL }));
@@ -93,12 +93,14 @@ export function drawDiagram(
         cg.add(textNode);
 
         if (isCritRoot) {
-          const labelY = 20;
-          const starText = new Konva.Text({ text: '★ critical root cause', fontSize: 9, fontFamily: FONT, fontStyle: 'bold', fill: theme.critical, y: labelY, listening: NL });
+          const labelY = 28;
+          const starText = new Konva.Text({ text: '★ critical root cause', fontSize: 10, fontFamily: FONT, fontStyle: 'bold', fill: theme.critical, y: labelY, listening: NL });
           starText.x(-8 - starText.width());
+          const ax = starText.x() - 42;
+          const bgPad = 3;
+          cg.add(new Konva.Rect({ x: ax - bgPad, y: labelY - bgPad, width: -ax + bgPad * 2, height: 16 + bgPad * 2, fill: theme.bg, cornerRadius: 3, listening: NL }));
+          cg.add(new Konva.Arrow({ points: [ax, labelY + 6, ax + 30, labelY + 6], pointerLength: 10, pointerWidth: 9, fill: theme.hard, stroke: theme.hard, strokeWidth: 4, lineCap: 'round', listening: NL }));
           cg.add(starText);
-          const ax = starText.x() - 38;
-          cg.add(new Konva.Arrow({ points: [ax, labelY + 5, ax + 28, labelY + 5], pointerLength: 9, pointerWidth: 8, fill: theme.hard, stroke: theme.hard, strokeWidth: 4, lineCap: 'round', listening: NL }));
         }
         causeGroupsRef.current[cause.id] = { group: cg, oy: layout.oy, ox: layout.ox };
         catGroup.add(cg);
