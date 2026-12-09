@@ -93,14 +93,13 @@ export function drawDiagram(
         cg.add(textNode);
 
         if (isCritRoot) {
-          const labelY = 28;
-          const starText = new Konva.Text({ text: '★ critical root cause', fontSize: 10, fontFamily: FONT, fontStyle: 'bold', fill: theme.critical, y: labelY, listening: NL });
-          starText.x(-8 - starText.width());
-          const ax = starText.x() - 42;
-          const bgPad = 3;
-          cg.add(new Konva.Rect({ x: ax - bgPad, y: labelY - bgPad, width: -ax + bgPad * 2, height: 16 + bgPad * 2, fill: theme.bg, cornerRadius: 3, listening: NL }));
-          cg.add(new Konva.Arrow({ points: [ax, labelY + 6, ax + 30, labelY + 6], pointerLength: 10, pointerWidth: 9, fill: theme.hard, stroke: theme.hard, strokeWidth: 4, lineCap: 'round', listening: NL }));
-          cg.add(starText);
+          const badgeX = textNode.x() - 6;
+          const badgeText = new Konva.Text({ text: '★', fontSize: 11, fontFamily: FONT, fill: '#fff', listening: NL });
+          const bw = 16, bh = 16;
+          cg.add(new Konva.Rect({ x: badgeX - bw, y: -bh / 2, width: bw, height: bh, fill: theme.critical, cornerRadius: 3, listening: NL }));
+          badgeText.x(badgeX - bw + (bw - badgeText.width()) / 2);
+          badgeText.y(-bh / 2 + (bh - badgeText.height()) / 2);
+          cg.add(badgeText);
         }
         causeGroupsRef.current[cause.id] = { group: cg, oy: layout.oy, ox: layout.ox };
         catGroup.add(cg);

@@ -37,6 +37,10 @@ export function doExportRaster(layouts: DiagramLayout[], diagrams: Diagram[], fo
     }
     layer.add(new Konva.Circle({ x: lx, y: ly + 5, radius: 5, stroke: T.hard, strokeWidth: 1.5, listening: false }));
     layer.add(new Konva.Text({ x: lx + 9, y: ly - 1, text: 'High Impact', fontSize: 11, fontFamily: FONT, fontStyle: '600', fill: T.hard, listening: false }));
+    lx += 90;
+    layer.add(new Konva.Rect({ x: lx - 1, y: ly - 2, width: 14, height: 14, fill: T.critical, cornerRadius: 3, listening: false }));
+    layer.add(new Konva.Text({ x: lx, y: ly - 1, text: '★', fontSize: 10, fontFamily: FONT, fill: '#fff', width: 12, align: 'center', listening: false }));
+    layer.add(new Konva.Text({ x: lx + 17, y: ly - 1, text: 'Critical', fontSize: 11, fontFamily: FONT, fontStyle: '600', fill: T.critical, listening: false }));
     layer.batchDraw();
   }
 

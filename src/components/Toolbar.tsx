@@ -68,8 +68,8 @@ export default function Toolbar({
       <div className="toolbar-sep" />
 
       <div style={{ display: 'flex', gap: 2 }}>
-        <button className="icon-btn" disabled={!canUndo} onClick={() => dispatch({ type: 'UNDO' })} title="Undo">&#x21A9;</button>
-        <button className="icon-btn" disabled={!canRedo} onClick={() => dispatch({ type: 'REDO' })} title="Redo">&#x21AA;</button>
+        <button className="icon-btn undo-btn" disabled={!canUndo} onClick={() => dispatch({ type: 'UNDO' })} title="Undo">&#x21A9;</button>
+        <button className="icon-btn redo-btn" disabled={!canRedo} onClick={() => dispatch({ type: 'REDO' })} title="Redo">&#x21AA;</button>
       </div>
 
       <button className="theme-btn" onClick={cycleTheme} title={themeMode === 'auto' ? 'Theme: Auto' : themeMode === 'light' ? 'Theme: Light' : 'Theme: Dark'}>

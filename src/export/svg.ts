@@ -55,14 +55,11 @@ export function generateSVG(layouts: DiagramLayout[], diagrams: Diagram[], theme
         s += `<polygon points="${cause.endX},${cause.cy} ${cause.endX - 9},${cause.cy - 3.5} ${cause.endX - 9},${cause.cy + 3.5}" fill="${mc}"/>`;
         s += `<text x="${cause.startX - 8}" y="${cause.cy + 1}" text-anchor="end" dominant-baseline="central" fill="${T.fg2}" font-size="12" font-weight="${(cause.highImpact || isCritRoot) ? 700 : 500}" font-family="${FONT}">${esc(cause.text)}</text>`;
         if (isCritRoot) {
-          const labelY = cause.cy + 32;
-          const labelText = '★ critical root cause';
-          const labelW = labelText.length * 5.5;
-          s += `<rect x="${cause.startX - 8 - labelW - 46}" y="${labelY - 12}" width="${labelW + 50}" height="20" rx="3" fill="${T.bg}"/>`;
-          const ax = cause.startX - 8 - labelW - 42;
-          s += `<line x1="${ax}" y1="${labelY}" x2="${ax + 22}" y2="${labelY}" stroke="${T.hard}" stroke-width="4" stroke-linecap="round"/>`;
-          s += `<polygon points="${ax + 30},${labelY} ${ax + 22},${labelY - 4.5} ${ax + 22},${labelY + 4.5}" fill="${T.hard}"/>`;
-          s += `<text x="${cause.startX - 8}" y="${labelY + 1}" text-anchor="end" fill="${T.critical}" font-size="10" font-weight="700" font-family="${FONT}">${labelText}</text>`;
+          const textW = cause.text.length * 7 + 8;
+          const badgeX = cause.startX - 8 - textW - 6;
+          const bw = 16, bh = 16;
+          s += `<rect x="${badgeX - bw}" y="${cause.cy - bh / 2}" width="${bw}" height="${bh}" rx="3" fill="${T.critical}"/>`;
+          s += `<text x="${badgeX - bw / 2}" y="${cause.cy + 1}" text-anchor="middle" dominant-baseline="central" fill="#fff" font-size="11" font-family="${FONT}">★</text>`;
         }
       });
     });
@@ -85,6 +82,10 @@ export function generateSVG(layouts: DiagramLayout[], diagrams: Diagram[], theme
   }
   s += `<circle cx="${lx}" cy="${ly + 11}" r="5" fill="none" stroke="${T.hard}" stroke-width="1.5"/>`;
   s += `<text x="${lx + 9}" y="${ly + 14}" fill="${T.hard}" font-size="11" font-weight="600" font-family="${FONT}">High Impact</text>`;
+  lx += 90;
+  s += `<rect x="${lx - 1}" y="${ly + 4}" width="14" height="14" rx="3" fill="${T.critical}"/>`;
+  s += `<text x="${lx + 6}" y="${ly + 12}" text-anchor="middle" dominant-baseline="central" fill="#fff" font-size="10" font-family="${FONT}">★</text>`;
+  s += `<text x="${lx + 17}" y="${ly + 14}" fill="${T.critical}" font-size="11" font-weight="600" font-family="${FONT}">Critical</text>`;
 
   s += `</svg>`;
   return s;

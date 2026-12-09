@@ -17,6 +17,7 @@ export default function StatusBar({ diagrams, zoom, zoomBy, fitView }: Props) {
         <div className="legend-item"><span className="legend-dot" style={{ background: 'var(--hard)' }} /> Hard</div>
       </div>
       <div className="legend-item" style={{ color: 'var(--hard)' }}>&#x2B2D; High Impact</div>
+      <div className="legend-item" style={{ color: 'var(--critical)' }}>★ Critical</div>
 
       <div className="status-spacer" />
 
