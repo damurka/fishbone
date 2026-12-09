@@ -1,0 +1,1336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Fishbone Diagram Editor</title>
+  <meta name="claude:search" content="Fishbone Ishikawa diagram WYSIWYG editor with drag-and-drop canvas. Build cause-and-effect diagrams with color-coded modifiability, critical cause selection, inline editing, zoom and pan. Uses Konva canvas for smooth drag interactions and professional rendering.">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+  <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/konva@9.3.6/konva.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.24.4/babel.min.js"></script>
+  <style>
+    :root{
+      --font:'DM Sans',system-ui,sans-serif;
+      --bg:#ffffff;--surface:#f8fafc;--surface-alt:#f1f5f9;
+      --fg:#1a3a4a;--fg2:#334155;--fg3:#94a3b8;
+      --border:#e2e8f0;
+      --str:#1a3a4a;--on-str:#ffffff;
+      --easy:#0d9488;--easy-bg:#ccfbf1;
+      --partial:#d97706;--partial-bg:#fef3c7;
+      --hard:#dc2626;--hard-bg:#fee2e2;
+      --critical:#7c3aed;--critical-bg:#ede9fe;
+      --accent:#2563eb;
+      color-scheme:light;
+    }
+    [data-theme="dark"]{
+      --bg:#0f172a;--surface:#1e293b;--surface-alt:#0f172a;
+      --fg:#e2e8f0;--fg2:#94a3b8;--fg3:#475569;
+      --border:#334155;
+      --str:#94a3b8;--on-str:#0f172a;
+      --easy:#2dd4bf;--easy-bg:#042f2e;
+      --partial:#fbbf24;--partial-bg:#451a03;
+      --hard:#fb7185;--hard-bg:#4c0519;
+      --critical:#a78bfa;--critical-bg:#2e1065;
+      --accent:#60a5fa;
+      color-scheme:dark;
+    }
+    @media(prefers-color-scheme:dark){:root:not([data-theme]){
+      --bg:#0f172a;--surface:#1e293b;--surface-alt:#0f172a;
+      --fg:#e2e8f0;--fg2:#94a3b8;--fg3:#475569;
+      --border:#334155;
+      --str:#94a3b8;--on-str:#0f172a;
+      --easy:#2dd4bf;--easy-bg:#042f2e;
+      --partial:#fbbf24;--partial-bg:#451a03;
+      --hard:#fb7185;--hard-bg:#4c0519;
+      --critical:#a78bfa;--critical-bg:#2e1065;
+      --accent:#60a5fa;
+      color-scheme:dark;
+    }}
+    *{margin:0;padding:0;box-sizing:border-box}
+    html,body,#root{height:100%}
+    body{font-family:var(--font);background:var(--bg);color:var(--fg2);overflow:hidden}
+    .app{display:flex;flex-direction:column;height:100%}
+
+    .toolbar{height:44px;display:flex;align-items:center;padding:0 16px;gap:10px;border-bottom:1px solid var(--border);background:var(--bg);flex-shrink:0;z-index:20}
+    .toolbar-title{font-size:14px;font-weight:700;color:var(--fg);white-space:nowrap;letter-spacing:-.02em}
+    .toolbar-sep{width:1px;height:20px;background:var(--border);flex-shrink:0}
+    .legend{display:flex;align-items:center;gap:14px;flex:1;min-width:0}
+    .legend-item{display:flex;align-items:center;gap:4px;font-size:11px;color:var(--fg3);white-space:nowrap}
+    .legend-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+    .toolbar-actions{display:flex;gap:6px;align-items:center;flex-shrink:0}
+
+    .btn{font-family:var(--font);font-size:12px;font-weight:600;padding:5px 12px;border-radius:6px;border:1px solid var(--border);background:var(--bg);color:var(--fg);cursor:pointer;transition:all .15s;white-space:nowrap;display:inline-flex;align-items:center;gap:4px}
+    .btn:hover:not(:disabled){background:var(--surface);border-color:var(--fg3)}
+    .btn:disabled{opacity:.35;cursor:default}
+    .btn-primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+    .btn-primary:hover{filter:brightness(1.1)}
+
+    .canvas-wrap{position:absolute;inset:0;overflow:hidden;will-change:transform;transform:translateZ(0)}
+    .canvas-wrap canvas{display:block}
+    .theme-btn{font-family:var(--font);font-size:13px;width:28px;height:28px;border:1px solid var(--border);background:var(--bg);color:var(--fg2);cursor:pointer;border-radius:6px;display:flex;align-items:center;justify-content:center;transition:all .15s}
+    .theme-btn:hover{background:var(--surface);border-color:var(--fg3)}
+
+    .status-bar{height:32px;display:flex;align-items:center;padding:0 16px;gap:16px;border-top:1px solid var(--border);background:var(--bg);flex-shrink:0;font-size:11px;color:var(--fg3)}
+    .stat{display:flex;align-items:center;gap:4px}
+    .stat-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+    .stat b{color:var(--fg2)}
+    .crit-tag{color:var(--critical);font-weight:600}
+    .zoom-info{margin-left:auto;font-size:10px;opacity:.6}
+
+    .editor-backdrop{position:absolute;inset:0;z-index:9}
+    .editor-popup{position:absolute;z-index:10;background:var(--bg);border:1.5px solid var(--border);border-radius:10px;padding:10px 12px;box-shadow:0 8px 32px rgba(0,0,0,.18);min-width:200px;max-width:320px}
+    .editor-input{width:100%;font-family:var(--font);font-size:13px;font-weight:600;padding:6px 8px;border:2px solid var(--accent);border-radius:6px;background:var(--surface);color:var(--fg);outline:none}
+    .editor-opts{display:flex;gap:6px;margin-top:8px;align-items:center;flex-wrap:wrap}
+    .mod-pill{font-family:var(--font);font-size:11px;font-weight:600;padding:3px 10px;border-radius:12px;border:1.5px solid var(--border);background:var(--bg);color:var(--fg3);cursor:pointer;transition:all .15s}
+    .mod-pill.active{color:#fff}
+    .star-btn{width:28px;height:28px;border-radius:50%;border:1.5px solid var(--border);background:var(--bg);cursor:pointer;font-size:14px;display:flex;align-items:center;justify-content:center;color:var(--fg3);transition:all .15s}
+    .star-btn.active{background:var(--critical-bg);border-color:var(--critical);color:var(--critical)}
+    .impact-btn{font-family:var(--font);font-size:11px;font-weight:600;padding:3px 10px;border-radius:12px;border:1.5px solid var(--border);background:var(--bg);color:var(--fg3);cursor:pointer;transition:all .15s}
+    .impact-btn.active{background:var(--hard-bg);border-color:var(--hard);color:var(--hard)}
+    .root-btn{font-family:var(--font);font-size:11px;font-weight:600;padding:3px 10px;border-radius:12px;border:1.5px solid var(--border);background:var(--bg);color:var(--fg3);cursor:pointer;transition:all .15s}
+    .root-btn.active{background:var(--critical-bg);border-color:var(--critical);color:var(--critical)}
+    .del-link{font-family:var(--font);font-size:11px;color:var(--hard);cursor:pointer;background:none;border:none;margin-top:8px;font-weight:600}
+    .del-link:hover{text-decoration:underline}
+    .add-link{font-family:var(--font);font-size:11px;color:var(--accent);cursor:pointer;background:none;border:none;font-weight:600}
+    .add-link:hover{text-decoration:underline}
+
+    .cause-list{margin:8px 0;max-height:180px;overflow-y:auto;display:flex;flex-direction:column;gap:2px}
+    .cause-item{display:flex;align-items:center;gap:6px;padding:4px 6px;border-radius:5px;cursor:pointer;transition:background .1s}
+    .cause-item:hover{background:var(--surface)}
+    .cause-item-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+    .cause-item-text{flex:1;font-size:11px;color:var(--fg2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .cause-item-star{color:var(--critical);font-size:10px}
+    .cause-item-del{background:none;border:none;color:var(--fg3);cursor:pointer;font-size:12px;padding:2px;border-radius:3px;line-height:1}
+    .cause-item-del:hover{color:var(--hard);background:var(--hard-bg)}
+    .popup-actions{display:flex;gap:12px;margin-top:8px;align-items:center}
+    .popup-divider{height:1px;background:var(--border);margin:6px 0}
+
+    .cat-move-row{display:flex;gap:4px;align-items:center;padding:4px 0}
+    .cat-move-btn{font-family:var(--font);font-size:11px;padding:3px 8px;border:1px solid var(--border);background:var(--surface);color:var(--fg2);border-radius:5px;cursor:pointer;white-space:nowrap}
+    .cat-move-btn:hover{background:var(--surface-alt)}
+    .cat-move-btn:disabled{opacity:.35;cursor:default}
+    .cat-move-label{font-size:10px;color:var(--fg3);flex:1;text-align:center}
+    .export-wrap{position:relative}
+    .export-menu{position:absolute;right:0;top:calc(100% + 4px);background:var(--bg);border:1px solid var(--border);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.18);z-index:30;min-width:200px;padding:4px;display:flex;flex-direction:column}
+    .export-menu button{font-family:var(--font);font-size:12px;padding:7px 12px;border:none;background:none;color:var(--fg);cursor:pointer;border-radius:5px;text-align:left;white-space:nowrap}
+    .export-menu button:hover{background:var(--surface)}
+    .export-sep{height:1px;background:var(--border);margin:3px 8px}
+    .export-sub{font-size:10px;color:var(--fg3);margin-left:4px}
+
+    .zoom-controls{position:absolute;bottom:12px;right:12px;display:flex;align-items:center;gap:2px;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:3px 4px;box-shadow:0 2px 8px rgba(0,0,0,.12);z-index:5}
+    .zoom-btn{font-family:var(--font);font-size:14px;width:28px;height:28px;border:none;background:none;color:var(--fg2);cursor:pointer;border-radius:5px;display:flex;align-items:center;justify-content:center;font-weight:600}
+    .zoom-btn:hover{background:var(--surface)}
+    .zoom-pct{font-size:11px;color:var(--fg3);min-width:38px;text-align:center;font-weight:500}
+    .zoom-sep{width:1px;height:18px;background:var(--border);margin:0 2px}
+
+    .welcome{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;z-index:2;pointer-events:none}
+    .welcome>*{pointer-events:auto}
+    .welcome-icon{font-size:48px;opacity:.5;line-height:1}
+    .welcome h2{font-size:18px;font-weight:700;color:var(--fg);margin:0}
+    .welcome p{font-size:13px;color:var(--fg3);max-width:340px;text-align:center;line-height:1.6;margin:0}
+    .welcome-actions{display:flex;gap:8px;margin-top:4px}
+    .legend-label{font-size:10px;color:var(--fg3);font-weight:600;text-transform:uppercase;letter-spacing:.5px}
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="text/babel">
+    const { useState, useReducer, useRef, useEffect, useCallback, useMemo } = React;
+
+    const THEMES = {
+      light: { bg:'#ffffff',surface:'#f8fafc',fg:'#1a3a4a',fg2:'#334155',fg3:'#94a3b8',border:'#e2e8f0',str:'#1a3a4a',onStr:'#ffffff',easy:'#0d9488',partial:'#d97706',hard:'#dc2626',critical:'#7c3aed',accent:'#2563eb' },
+      dark:  { bg:'#0f172a',surface:'#1e293b',fg:'#e2e8f0',fg2:'#94a3b8',fg3:'#475569',border:'#334155',str:'#94a3b8',onStr:'#0f172a',easy:'#2dd4bf',partial:'#fbbf24',hard:'#fb7185',critical:'#a78bfa',accent:'#60a5fa' },
+    };
+    function getTheme() {
+      const dt = document.documentElement.dataset.theme;
+      if (dt === 'dark') return THEMES.dark;
+      if (dt === 'light') return THEMES.light;
+      return window.matchMedia?.('(prefers-color-scheme:dark)').matches ? THEMES.dark : THEMES.light;
+    }
+
+    const STORAGE_KEY = 'fishbone-data';
+    const THEME_KEY = 'fishbone-theme';
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const data = JSON.parse(raw);
+          if (data.diagrams && Array.isArray(data.diagrams)) {
+            let maxId = 100;
+            for (const d of data.diagrams) {
+              maxId = Math.max(maxId, d.id || 0);
+              for (const c of d.categories || []) {
+                maxId = Math.max(maxId, c.id || 0);
+                for (const cause of c.causes || []) maxId = Math.max(maxId, cause.id || 0);
+              }
+            }
+            _id = maxId + 1;
+            return data;
+          }
+        }
+      } catch (e) {}
+      return init;
+    }
+
+    const MOD = {
+      easy:    { label:'Easy',    color: t => t.easy },
+      partial: { label:'Partial', color: t => t.partial },
+      hard:    { label:'Hard',    color: t => t.hard },
+    };
+
+    const FONT = "'DM Sans', system-ui, sans-serif";
+    let _id = 100;
+    const nid = () => ++_id;
+
+    // ── State (multi-diagram) ──
+    const TEMPLATE_CATS = () => [
+      { id: nid(), name: 'Category 1', side: 'top', causes: [] },
+      { id: nid(), name: 'Category 2', side: 'bottom', causes: [] },
+    ];
+    const init = { diagrams: [] };
+
+    // ── Single-diagram reducer ──
+    function diagramReducer(state, a) {
+      switch (a.type) {
+        case 'SET_PROBLEM': return { ...state, problem: a.v };
+        case 'ADD_CAT': {
+          const topCount = state.categories.filter(c => c.side === 'top').length;
+          const botCount = state.categories.filter(c => c.side === 'bottom').length;
+          const side = topCount <= botCount ? 'top' : 'bottom';
+          return { ...state, categories: [...state.categories, { id: nid(), name: 'New Category', side, causes: [] }] };
+        }
+        case 'REMOVE_CAT': {
+          const removedCat = state.categories.find(c => c.id === a.id);
+          const removedIds = removedCat ? removedCat.causes.map(x => x.id) : [];
+          const nextRootId = removedIds.includes(state.criticalRootCauseId) ? null : state.criticalRootCauseId;
+          return { ...state, criticalRootCauseId: nextRootId, categories: state.categories.filter(c => c.id !== a.id) };
+        }
+        case 'RENAME_CAT': return { ...state, categories: state.categories.map(c => c.id === a.id ? { ...c, name: a.v } : c) };
+        case 'ADD_CAUSE': return { ...state, categories: state.categories.map(c => c.id === a.catId ? { ...c, causes: [...c.causes, { id: nid(), text: 'New cause', modifiability: 'easy', highImpact: false }] } : c) };
+        case 'REMOVE_CAUSE': return { ...state, criticalRootCauseId: state.criticalRootCauseId === a.causeId ? null : state.criticalRootCauseId, categories: state.categories.map(c => c.id === a.catId ? { ...c, causes: c.causes.filter(x => x.id !== a.causeId) } : c) };
+        case 'SET_TEXT': return { ...state, categories: state.categories.map(c => c.id === a.catId ? { ...c, causes: c.causes.map(x => x.id === a.causeId ? { ...x, text: a.v } : x) } : c) };
+        case 'SET_MOD': return { ...state, categories: state.categories.map(c => c.id === a.catId ? { ...c, causes: c.causes.map(x => x.id === a.causeId ? { ...x, modifiability: a.v } : x) } : c) };
+        case 'TOGGLE_HIGH_IMPACT': {
+          const tCat = state.categories.find(c => c.id === a.catId);
+          const tCause = tCat?.causes.find(x => x.id === a.causeId);
+          if (!tCause) return state;
+          const willBeHigh = !tCause.highImpact;
+          const nextRoot = !willBeHigh && state.criticalRootCauseId === a.causeId ? null : state.criticalRootCauseId;
+          return { ...state, criticalRootCauseId: nextRoot, categories: state.categories.map(c => c.id === a.catId ? { ...c, causes: c.causes.map(x => x.id === a.causeId ? { ...x, highImpact: willBeHigh } : x) } : c) };
+        }
+        case 'SET_CRITICAL_ROOT': {
+          return { ...state, criticalRootCauseId: state.criticalRootCauseId === a.causeId ? null : a.causeId };
+        }
+        case 'MOVE_CAT': {
+          const { catId, direction } = a;
+          const withSides = state.categories.map((c, i) => ({ ...c, side: c.side || (i % 2 === 0 ? 'top' : 'bottom') }));
+          const cat = withSides.find(c => c.id === catId);
+          if (!cat) return state;
+          const side = cat.side;
+          const sameSide = withSides.filter(c => c.side === side);
+          const sideIdx = sameSide.findIndex(c => c.id === catId);
+          const newSideIdx = sideIdx + direction;
+          if (newSideIdx < 0 || newSideIdx >= sameSide.length) return state;
+          const swap = sameSide[newSideIdx];
+          const cats = state.categories.map(c => {
+            if (c.id === catId) return swap;
+            if (c.id === swap.id) return cat;
+            return c;
+          });
+          return { ...state, categories: cats };
+        }
+        case 'FLIP_CAT_SIDE': {
+          const withSides = state.categories.map((c, i) => ({ ...c, side: c.side || (i % 2 === 0 ? 'top' : 'bottom') }));
+          const cat = withSides.find(c => c.id === a.catId);
+          if (!cat) return state;
+          const newSide = cat.side === 'top' ? 'bottom' : 'top';
+          return { ...state, categories: withSides.map(c => c.id === a.catId ? { ...c, side: newSide } : c) };
+        }
+        case 'REORDER_CAT': {
+          const { catId, toSide, toIndex } = a;
+          const withSides = state.categories.map((c, i) => ({ ...c, side: c.side || (i % 2 === 0 ? 'top' : 'bottom') }));
+          const cat = withSides.find(c => c.id === catId);
+          if (!cat) return state;
+          const others = withSides.filter(c => c.id !== catId);
+          const updated = { ...cat, side: toSide };
+          const sameSide = others.filter(c => c.side === toSide);
+          const idx = Math.max(0, Math.min(toIndex, sameSide.length));
+          const result = [];
+          let placed = false, si = 0;
+          for (const c of others) {
+            if (c.side === toSide) {
+              if (si === idx && !placed) { result.push(updated); placed = true; }
+              result.push(c);
+              si++;
+            } else {
+              result.push(c);
+            }
+          }
+          if (!placed) result.push(updated);
+          return { ...state, categories: result };
+        }
+        case 'MOVE_CAUSE': {
+          const { causeId, fromCatId, toCatId, toIndex } = a;
+          let cause = null;
+          const stripped = state.categories.map(c => {
+            if (c.id === fromCatId) {
+              cause = c.causes.find(x => x.id === causeId);
+              return { ...c, causes: c.causes.filter(x => x.id !== causeId) };
+            }
+            return c;
+          });
+          if (!cause) return state;
+          return { ...state, categories: stripped.map(c => {
+            if (c.id === toCatId) {
+              const arr = [...c.causes];
+              arr.splice(Math.min(toIndex, arr.length), 0, cause);
+              return { ...c, causes: arr };
+            }
+            return c;
+          }) };
+        }
+        default: return state;
+      }
+    }
+
+    // ── Multi-diagram reducer ──
+    function reducer(state, a) {
+      switch (a.type) {
+        case 'ADD_DIAGRAM': {
+          let maxBottom = 0;
+          for (const d of state.diagrams) maxBottom = Math.max(maxBottom, (d.oy || 0) + 700);
+          const oy = state.diagrams.length > 0 ? maxBottom + 80 : 0;
+          return { ...state, diagrams: [...state.diagrams, { id: nid(), ox: 0, oy, problem: 'New Problem', criticalRootCauseId: null, categories: TEMPLATE_CATS() }] };
+        }
+        case 'REMOVE_DIAGRAM':
+          return { ...state, diagrams: state.diagrams.filter(d => d.id !== a.diagramId) };
+        case 'MOVE_DIAGRAM':
+          return { ...state, diagrams: state.diagrams.map(d => d.id === a.diagramId ? { ...d, ox: a.ox, oy: a.oy } : d) };
+        default:
+          return { ...state, diagrams: state.diagrams.map(d => d.id === a.diagramId ? diagramReducer(d, a) : d) };
+      }
+    }
+
+    function undoReducer(st, a) {
+      if (a.type === 'UNDO') return st.past.length ? { past: st.past.slice(0, -1), present: st.past.at(-1), future: [st.present, ...st.future] } : st;
+      if (a.type === 'REDO') return st.future.length ? { past: [...st.past, st.present], present: st.future[0], future: st.future.slice(1) } : st;
+      if (a.type === 'LOAD') return { past: [], present: a.state, future: [] };
+      const next = reducer(st.present, a);
+      return next === st.present ? st : { past: [...st.past.slice(-29), st.present], present: next, future: [] };
+    }
+
+    // ── Layout (single diagram) ──
+    const LEAN = 25 * Math.PI / 180;
+    function computeLayout(diagram) {
+      const H = 700;
+      const catsWithSide = diagram.categories.map((cat, i) => ({
+        ...cat,
+        side: cat.side || (i % 2 === 0 ? 'top' : 'bottom'),
+      }));
+      const topCats = catsWithSide.filter(c => c.side === 'top');
+      const botCats = catsWithSide.filter(c => c.side === 'bottom');
+      const maxPerSide = Math.max(topCats.length, botCats.length, 1);
+      const W = Math.max(1200, maxPerSide * 340 + 380);
+      const SY = H / 2;
+      const TAIL = 55, CR = 58;
+      const HEAD_X = W - 100;
+      const SP_S = TAIL + 5, SP_E = HEAD_X - CR - 15;
+      const divX = SP_E + 10;
+      const AREA_L = TAIL + 60, AREA_W = SP_E - AREA_L - 40;
+      const TOP = 52, BOT = H - 52, BH = 36, CL = 130;
+
+      function layoutSide(sideCats, up) {
+        const n = sideCats.length;
+        return sideCats.map((cat, pi) => {
+          const cx = AREA_L + (pi + 0.5) * AREA_W / Math.max(n, 1);
+          const bcy = up ? TOP : BOT;
+          const bsy = up ? bcy + BH / 2 + 6 : bcy - BH / 2 - 6;
+          const bey = SY;
+          const vd = Math.abs(bey - bsy);
+          const lean = vd * Math.tan(LEAN);
+          const bsx = cx, bex = cx + lean;
+          const ba = Math.atan2(bey - bsy, bex - bsx);
+          const bw = Math.max(cat.name.length * 9.5 + 36, 100);
+          const nc = cat.causes.length;
+          const margin = Math.min(30, vd * 0.1);
+          const causes = cat.causes.map((cause, j) => {
+            const frac = nc === 1 ? 0.45 : (margin + j * (vd - 2 * margin) / (nc - 1)) / vd;
+            const cy = bsy + frac * (bey - bsy);
+            const boneX = bsx + frac * (bex - bsx);
+            return { ...cause, catId: cat.id, cy, endX: boneX, startX: boneX - CL };
+          });
+          return { ...cat, cx, bcy, bw, bsx, bsy, bex, bey, ba, up, sideIndex: pi, causes };
+        });
+      }
+
+      const cats = [...layoutSide(topCats, true), ...layoutSide(botCats, false)];
+      return { W, H, SY, TAIL, SP_S, SP_E, HEAD_X, CR, divX, cats, CL, topCount: topCats.length, botCount: botCats.length };
+    }
+
+    function computeAllLayouts(state) {
+      return state.diagrams.map(d => {
+        const lay = computeLayout(d);
+        return { ...lay, diagramId: d.id, ox: d.ox || 0, oy: d.oy || 0 };
+      });
+    }
+
+    function computeExportBounds(layouts) {
+      if (layouts.length === 0) return { x: 0, y: 0, w: 1200, h: 700 };
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (const l of layouts) {
+        minX = Math.min(minX, l.ox); minY = Math.min(minY, l.oy);
+        maxX = Math.max(maxX, l.ox + l.W); maxY = Math.max(maxY, l.oy + l.H);
+      }
+      return { x: minX - 20, y: minY - 20, w: maxX - minX + 40, h: maxY - minY + 40 };
+    }
+
+    // ── Hit testing ──
+    function hitTest(layout, sx, sy) {
+      const { HEAD_X, SY, CR, TAIL, cats } = layout;
+      const dx = sx - HEAD_X, dy = sy - SY;
+      if (dx * dx + dy * dy <= CR * CR) return { type: 'problem' };
+      for (const cat of cats) {
+        const hw = cat.bw / 2;
+        if (sx >= cat.cx - hw && sx <= cat.cx + hw && sy >= cat.bcy - 18 && sy <= cat.bcy + 18)
+          return { type: 'category', catId: cat.id, x: cat.cx, y: cat.bcy };
+        for (const cause of cat.causes) {
+          const textW = cause.text.length * 7 + 20;
+          if (sx >= cause.startX - textW && sx <= cause.endX + 5 && sy >= cause.cy - 12 && sy <= cause.cy + 12)
+            return { type: 'cause', causeId: cause.id, catId: cat.id, x: cause.startX, y: cause.cy };
+        }
+      }
+      if (sy >= SY - 18 && sy <= SY + 18 && sx >= TAIL && sx <= HEAD_X - CR)
+        return { type: 'backbone' };
+      return null;
+    }
+
+    function hitTestAll(layouts, sx, sy) {
+      for (const lay of layouts) {
+        const localX = sx - lay.ox, localY = sy - lay.oy;
+        if (localX >= -30 && localX <= lay.W + 30 && localY >= -30 && localY <= lay.H + 30) {
+          const hit = hitTest(lay, localX, localY);
+          if (hit) return { ...hit, diagramId: lay.diagramId };
+        }
+      }
+      return null;
+    }
+
+    function containerToStage(stage, cx, cy) {
+      const scale = stage.scaleX();
+      const pos = stage.position();
+      return { x: (cx - pos.x) / scale, y: (cy - pos.y) / scale };
+    }
+
+    function stageToContainer(stage, sx, sy) {
+      const scale = stage.scaleX();
+      const pos = stage.position();
+      return { x: sx * scale + pos.x, y: sy * scale + pos.y };
+    }
+
+    // ── Konva Drawing (multi-diagram) ──
+    function drawDiagram(stage, layouts, diagrams, theme, causeGroupsRef, diagramGroupsRef, activeDiagramId, catGroupsRef) {
+      const layer = stage.findOne('Layer') || new Konva.Layer({ listening: false });
+      layer.destroyChildren();
+      causeGroupsRef.current = {};
+      if (diagramGroupsRef) diagramGroupsRef.current = {};
+      if (catGroupsRef) catGroupsRef.current = {};
+      const NL = false;
+
+      const bounds = computeExportBounds(layouts);
+      layer.add(new Konva.Rect({ x: bounds.x - 1000, y: bounds.y - 1000, width: bounds.w + 2000, height: bounds.h + 2000, fill: theme.bg, listening: NL }));
+
+      layouts.forEach((layout, idx) => {
+        const state = diagrams[idx];
+        const dg = new Konva.Group({ x: layout.ox, y: layout.oy });
+        const { W, H, SY, TAIL, SP_S, SP_E, HEAD_X, CR, divX, cats } = layout;
+
+        if (layouts.length > 1 && layout.diagramId === activeDiagramId) {
+          dg.add(new Konva.Rect({ x: -4, y: -4, width: W + 8, height: H + 8, stroke: theme.accent, strokeWidth: 2, dash: [10, 5], cornerRadius: 8, listening: NL }));
+        }
+        if (layouts.length > 1) {
+          dg.add(new Konva.Text({ x: 12, y: -18, text: 'Fishbone ' + (idx + 1), fontSize: 10, fontFamily: FONT, fontStyle: 'bold', fill: theme.fg3, listening: NL }));
+        }
+
+        dg.add(new Konva.Text({ x: 0, y: 8, width: divX, text: 'ROOT CAUSES', fontSize: 11, fontFamily: FONT, fontStyle: 'bold', fill: theme.fg3, align: 'center', letterSpacing: 2, listening: NL }));
+        dg.add(new Konva.Text({ x: divX, y: 8, width: W - divX, text: 'PRIMARY CAUSE', fontSize: 11, fontFamily: FONT, fontStyle: 'bold', fill: theme.fg3, align: 'center', letterSpacing: 2, listening: NL }));
+        dg.add(new Konva.Line({ points: [divX, 28, divX, H - 10], stroke: theme.border, strokeWidth: 1, dash: [6, 4], listening: NL }));
+
+        dg.add(new Konva.Line({ points: [TAIL + 8, SY, TAIL - 28, SY - 32, TAIL - 2, SY, TAIL - 28, SY + 32], fill: theme.str, closed: true, listening: NL }));
+        dg.add(new Konva.Arrow({ points: [TAIL + 5, SY, HEAD_X - CR, SY], pointerLength: 20, pointerWidth: 14, fill: theme.str, stroke: theme.str, strokeWidth: 7, lineCap: 'round', listening: NL }));
+
+        dg.add(new Konva.Circle({ x: HEAD_X, y: SY, radius: CR, fill: theme.str, listening: NL }));
+        const probWords = (state.problem || 'Problem').split(' ');
+        const probLines = []; let cur = '';
+        for (const w of probWords) { const t = cur ? cur + ' ' + w : w; if (t.length * 8 > CR * 1.5 && cur) { probLines.push(cur); cur = w; } else cur = t; }
+        if (cur) probLines.push(cur);
+        probLines.forEach((ln, i) => {
+          dg.add(new Konva.Text({ x: HEAD_X - CR, y: SY + (i - (probLines.length - 1) / 2) * 18 - 7, text: ln, fontSize: 14, fontFamily: FONT, fontStyle: 'bold', fill: theme.onStr, align: 'center', width: CR * 2, listening: NL }));
+        });
+
+        // Critical root cause arrow is drawn inside the cause group (see isCritRoot below)
+
+        cats.forEach(cat => {
+          const catGroup = new Konva.Group({ listening: NL });
+          catGroup.add(new Konva.Arrow({ points: [cat.bsx, cat.bsy, cat.bex, cat.bey], pointerLength: 13, pointerWidth: 10, fill: theme.str, stroke: theme.str, strokeWidth: 3, lineCap: 'round', listening: NL }));
+          catGroup.add(new Konva.Circle({ x: cat.bex, y: SY, radius: 5, fill: theme.str, listening: NL }));
+          catGroup.add(new Konva.Rect({ x: cat.cx - cat.bw / 2, y: cat.bcy - 18, width: cat.bw, height: 36, cornerRadius: 18, fill: theme.str, listening: NL }));
+          catGroup.add(new Konva.Text({ x: cat.cx - cat.bw / 2, y: cat.bcy - 7, text: cat.name.toUpperCase(), fontSize: 13, fontFamily: FONT, fontStyle: 'bold', fill: theme.onStr, align: 'center', width: cat.bw, letterSpacing: 0.6, listening: NL }));
+          if (catGroupsRef) catGroupsRef.current[cat.id] = { group: catGroup, ox: layout.ox, oy: layout.oy };
+
+          cat.causes.forEach(cause => {
+            const mc = MOD[cause.modifiability].color(theme);
+            const isCritRoot = cause.id === state.criticalRootCauseId;
+            const cg = new Konva.Group({ x: cause.startX, y: cause.cy });
+
+            if (cause.highImpact) {
+              const arrowLen = cause.endX - cause.startX;
+              const textW = cause.text.length * 7 + 8;
+              const totalLeft = -textW;
+              const totalRight = arrowLen;
+              const ecx = (totalLeft + totalRight) / 2;
+              const rx = (totalRight - totalLeft) / 2 + 10;
+              cg.add(new Konva.Ellipse({ x: ecx, y: 0, radiusX: rx, radiusY: 16, stroke: theme.hard, strokeWidth: 2, listening: NL }));
+            }
+
+            cg.add(new Konva.Arrow({ points: [0, 0, cause.endX - cause.startX, 0], pointerLength: 9, pointerWidth: 7, fill: mc, stroke: mc, strokeWidth: 2.2, lineCap: 'round', listening: NL }));
+            const textNode = new Konva.Text({ text: cause.text, fontSize: 12, fontFamily: FONT, fontStyle: (cause.highImpact || isCritRoot) ? 'bold' : 'normal', fill: theme.fg2, y: -7, listening: NL });
+            textNode.x(-8 - textNode.width());
+            cg.add(textNode);
+
+            if (isCritRoot) {
+              const labelY = 20;
+              const starText = new Konva.Text({ text: '★ critical root cause', fontSize: 9, fontFamily: FONT, fontStyle: 'bold', fill: theme.critical, y: labelY, listening: NL });
+              starText.x(-8 - starText.width());
+              cg.add(starText);
+              const ax = starText.x() - 38;
+              cg.add(new Konva.Arrow({ points: [ax, labelY + 5, ax + 28, labelY + 5], pointerLength: 9, pointerWidth: 8, fill: theme.hard, stroke: theme.hard, strokeWidth: 4, lineCap: 'round', listening: NL }));
+            }
+            causeGroupsRef.current[cause.id] = { group: cg, oy: layout.oy, ox: layout.ox };
+            catGroup.add(cg);
+          });
+
+          if (cat.causes.length === 0) {
+            catGroup.add(new Konva.Text({ text: '+ add cause', fontSize: 11, fontFamily: FONT, fontStyle: 'italic', fill: theme.fg3, x: cat.cx - 30, y: SY + (cat.up ? -40 : 30), listening: NL }));
+          }
+          dg.add(catGroup);
+        });
+
+        if (cats.length === 0) {
+          dg.add(new Konva.Text({ text: 'Click "+ Category" to begin', fontSize: 13, fontFamily: FONT, fill: theme.fg3, x: W / 2 - 100, y: SY - 20, listening: NL }));
+        }
+
+        if (diagramGroupsRef) diagramGroupsRef.current[layout.diagramId] = dg;
+        layer.add(dg);
+      });
+
+      if (!stage.findOne('Layer')) stage.add(layer);
+      layer.batchDraw();
+    }
+
+    // ── SVG Export (multi-diagram) ──
+    function generateSVG(layouts, diagrams, theme) {
+      const T = theme || THEMES.light;
+      const bounds = computeExportBounds(layouts);
+      const esc = s => s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+      let s = `<svg xmlns="http://www.w3.org/2000/svg" width="${bounds.w}" height="${bounds.h}" viewBox="${bounds.x} ${bounds.y} ${bounds.w} ${bounds.h}">`;
+      s += `<style>@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap');</style>`;
+      s += `<rect x="${bounds.x}" y="${bounds.y}" width="${bounds.w}" height="${bounds.h}" fill="${T.bg}"/>`;
+
+      layouts.forEach((layout, idx) => {
+        const state = diagrams[idx];
+        const { W, H, SY, TAIL, SP_E, HEAD_X, CR, divX, cats } = layout;
+        s += `<g transform="translate(${layout.ox},${layout.oy})">`;
+
+        s += `<text x="${divX/2}" y="20" text-anchor="middle" fill="${T.fg3}" font-size="11" font-weight="700" font-family="${FONT}" letter-spacing="2">ROOT CAUSES</text>`;
+        s += `<text x="${divX+(W-divX)/2}" y="20" text-anchor="middle" fill="${T.fg3}" font-size="11" font-weight="700" font-family="${FONT}" letter-spacing="2">PRIMARY CAUSE</text>`;
+        s += `<line x1="${divX}" y1="28" x2="${divX}" y2="${H-10}" stroke="${T.border}" stroke-width="1" stroke-dasharray="6,4"/>`;
+        s += `<polygon points="${TAIL+8},${SY} ${TAIL-28},${SY-32} ${TAIL-2},${SY} ${TAIL-28},${SY+32}" fill="${T.str}"/>`;
+        const tipX = HEAD_X - CR;
+        s += `<line x1="${TAIL+5}" y1="${SY}" x2="${tipX-20}" y2="${SY}" stroke="${T.str}" stroke-width="7" stroke-linecap="round"/>`;
+        const aLen = 20, aW = 7;
+        s += `<polygon points="${tipX},${SY} ${tipX-aLen},${SY-aW} ${tipX-aLen},${SY+aW}" fill="${T.str}"/>`;
+        s += `<circle cx="${HEAD_X}" cy="${SY}" r="${CR}" fill="${T.str}"/>`;
+        const probWords = (state.problem||'Problem').split(' ');
+        const pLines=[]; let pc='';
+        for(const w of probWords){const t=pc?pc+' '+w:w; if(t.length*8>CR*1.5&&pc){pLines.push(pc);pc=w;}else pc=t;} if(pc)pLines.push(pc);
+        s += `<text text-anchor="middle" fill="${T.onStr}" font-size="14" font-weight="700" font-family="${FONT}">`;
+        pLines.forEach((ln,i)=>{ s+=`<tspan x="${HEAD_X}" y="${SY+(i-(pLines.length-1)/2)*18}" dominant-baseline="central">${esc(ln)}</tspan>`; });
+        s += `</text>`;
+
+        cats.forEach(cat => {
+          const ba=cat.ba, bLen=13, bW=5;
+          s+=`<line x1="${cat.bsx}" y1="${cat.bsy}" x2="${cat.bex}" y2="${cat.bey}" stroke="${T.str}" stroke-width="3" stroke-linecap="round"/>`;
+          s+=`<polygon points="${cat.bex},${cat.bey} ${cat.bex-bLen*Math.cos(ba)+bW*Math.sin(ba)},${cat.bey-bLen*Math.sin(ba)-bW*Math.cos(ba)} ${cat.bex-bLen*Math.cos(ba)-bW*Math.sin(ba)},${cat.bey-bLen*Math.sin(ba)+bW*Math.cos(ba)}" fill="${T.str}"/>`;
+          s+=`<circle cx="${cat.bex}" cy="${SY}" r="5" fill="${T.str}"/>`;
+          s+=`<rect x="${cat.cx-cat.bw/2}" y="${cat.bcy-18}" width="${cat.bw}" height="36" rx="18" fill="${T.str}"/>`;
+          s+=`<text x="${cat.cx}" y="${cat.bcy+1}" text-anchor="middle" dominant-baseline="central" fill="${T.onStr}" font-size="13" font-weight="700" font-family="${FONT}" style="text-transform:uppercase;letter-spacing:0.6px">${esc(cat.name)}</text>`;
+          cat.causes.forEach(cause => {
+            const mc = MOD[cause.modifiability].color(T);
+            const isCritRoot = cause.id === state.criticalRootCauseId;
+            if(cause.highImpact) {
+              const arrowLen = cause.endX - cause.startX;
+              const textW = cause.text.length * 7 + 8;
+              const ecx = cause.startX + (arrowLen - textW) / 2;
+              const erx = (arrowLen + textW) / 2 + 10;
+              s+=`<ellipse cx="${ecx}" cy="${cause.cy}" rx="${erx}" ry="16" fill="none" stroke="${T.hard}" stroke-width="2"/>`;
+            }
+            s+=`<line x1="${cause.startX}" y1="${cause.cy}" x2="${cause.endX-7}" y2="${cause.cy}" stroke="${mc}" stroke-width="2.2" stroke-linecap="round"/>`;
+            s+=`<polygon points="${cause.endX},${cause.cy} ${cause.endX-9},${cause.cy-3.5} ${cause.endX-9},${cause.cy+3.5}" fill="${mc}"/>`;
+            s+=`<text x="${cause.startX-8}" y="${cause.cy+1}" text-anchor="end" dominant-baseline="central" fill="${T.fg2}" font-size="12" font-weight="${(cause.highImpact||isCritRoot)?700:500}" font-family="${FONT}">${esc(cause.text)}</text>`;
+            if(isCritRoot) {
+              const labelY = cause.cy + 25;
+              const labelText = '★ critical root cause';
+              const labelW = labelText.length * 5;
+              s+=`<text x="${cause.startX-8}" y="${labelY}" text-anchor="end" fill="${T.critical}" font-size="9" font-weight="700" font-family="${FONT}">${labelText}</text>`;
+              const ax = cause.startX - 8 - labelW - 38;
+              s+=`<line x1="${ax}" y1="${labelY-4}" x2="${ax+20}" y2="${labelY-4}" stroke="${T.hard}" stroke-width="4" stroke-linecap="round"/>`;
+              s+=`<polygon points="${ax+28},${labelY-4} ${ax+20},${labelY-8} ${ax+20},${labelY}" fill="${T.hard}"/>`;
+            }
+          });
+        });
+        s += `</g>`;
+      });
+      s += `</svg>`;
+      return s;
+    }
+
+    function doExportSVG(layouts, diagrams, theme) {
+      const svg = generateSVG(layouts, diagrams, theme);
+      const url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+      const a = document.createElement('a'); a.href = url; a.download = 'fishbone-diagram.svg';
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    }
+
+    function doExportRaster(layouts, diagrams, format, toClipboard, theme) {
+      const bounds = computeExportBounds(layouts);
+      const scale = 3;
+      const container = document.createElement('div');
+      container.style.cssText = 'position:absolute;left:-9999px;top:-9999px';
+      document.body.appendChild(container);
+      const tmpStage = new Konva.Stage({ container, width: bounds.w, height: bounds.h });
+      const tmpCauseRef = { current: {} };
+      const shiftedLayouts = layouts.map(l => ({ ...l, ox: l.ox - bounds.x, oy: l.oy - bounds.y }));
+      drawDiagram(tmpStage, shiftedLayouts, diagrams, theme || THEMES.light, tmpCauseRef, null, null);
+      const mime = format === 'jpeg' ? 'image/jpeg' : 'image/png';
+      const ext = format === 'jpeg' ? 'jpg' : 'png';
+      const dataUrl = tmpStage.toDataURL({ pixelRatio: scale, mimeType: mime, quality: format === 'jpeg' ? 0.92 : undefined });
+      tmpStage.destroy();
+      document.body.removeChild(container);
+      if (toClipboard) {
+        fetch(dataUrl).then(r => r.blob()).then(blob => {
+          navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]).catch(() => {});
+        });
+      } else {
+        const a = document.createElement('a'); a.href = dataUrl; a.download = 'fishbone-diagram.' + ext;
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      }
+    }
+
+    function doExportJSON(state) {
+      const data = JSON.stringify(state, null, 2);
+      const blob = new Blob([data], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = 'fishbone-diagram.json';
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function findDropTarget(layout, sx, sy) {
+      const { cats, SY, H } = layout;
+      if (cats.length === 0) return null;
+      if (sy < 0 || sy > H) return null;
+      const aboveSpine = sy < SY;
+      let best = null, bestDist = Infinity;
+      cats.forEach(cat => {
+        if (cat.up !== aboveSpine) return;
+        const dist = Math.abs(sx - cat.cx);
+        if (dist < bestDist) { bestDist = dist; best = cat; }
+      });
+      if (!best) {
+        cats.forEach(cat => {
+          const dist = Math.abs(sx - cat.cx);
+          if (dist < bestDist) { bestDist = dist; best = cat; }
+        });
+      }
+      if (!best) return null;
+      const causes = best.causes;
+      if (causes.length === 0) return { catId: best.id, index: 0 };
+      for (let i = 0; i < causes.length; i++) {
+        if (best.up ? sy < causes[i].cy : sy > causes[i].cy) return { catId: best.id, index: i };
+      }
+      return { catId: best.id, index: causes.length };
+    }
+
+    // ── Editor Popup ──
+    function EditorPopup({ editing, diagram, dispatch, onClose, onSwitchCause, numDiagrams }) {
+      const inputRef = useRef(null);
+      const [value, setValue] = useState('');
+
+      useEffect(() => {
+        if (!editing) return;
+        setValue(editing.value || '');
+        setTimeout(() => { inputRef.current?.focus(); inputRef.current?.select(); }, 40);
+      }, [editing]);
+
+      if (!editing || !diagram) return null;
+
+      const commit = () => {
+        const v = value.trim();
+        if (!v) { onClose(); return; }
+        if (editing.type === 'problem') dispatch({ type: 'SET_PROBLEM', diagramId: editing.diagramId, v });
+        else if (editing.type === 'category') dispatch({ type: 'RENAME_CAT', diagramId: editing.diagramId, id: editing.id, v });
+        else if (editing.type === 'cause') dispatch({ type: 'SET_TEXT', diagramId: editing.diagramId, catId: editing.catId, causeId: editing.id, v });
+        onClose();
+      };
+
+      const cause = editing.type === 'cause'
+        ? diagram.categories.find(c => c.id === editing.catId)?.causes.find(c => c.id === editing.id) : null;
+
+      const cat = editing.type === 'category'
+        ? diagram.categories.find(c => c.id === editing.id) : null;
+      const catIdx = editing.type === 'category' ? diagram.categories.findIndex(c => c.id === editing.id) : -1;
+      const catCount = diagram.categories.length;
+
+      const style = {
+        left: Math.max(8, Math.min(editing.x, (editing.containerW || 800) - 230)),
+        top: editing.above ? undefined : editing.y,
+        bottom: editing.above ? `calc(100% - ${editing.y}px)` : undefined,
+      };
+
+      return (
+        <>
+          <div className="editor-backdrop" onClick={commit} />
+          <div className="editor-popup" style={style} onClick={e => e.stopPropagation()}>
+            <input ref={inputRef} className="editor-input" value={value}
+              onChange={e => setValue(e.target.value)}
+              onKeyDown={e => { if (e.key === 'Enter') commit(); if (e.key === 'Escape') onClose(); }} />
+
+            {editing.type === 'problem' && (
+              <button className="del-link" onClick={() => { dispatch({ type: 'REMOVE_DIAGRAM', diagramId: editing.diagramId }); onClose(); }}>Delete fishbone</button>
+            )}
+
+            {editing.type === 'cause' && cause && (
+              <>
+                <div className="editor-opts">
+                  {Object.entries(MOD).map(([k, m]) => (
+                    <button key={k} className={'mod-pill' + (cause.modifiability === k ? ' active' : '')}
+                      style={cause.modifiability === k ? { background: m.color(getTheme()), borderColor: m.color(getTheme()) } : {}}
+                      onClick={() => dispatch({ type: 'SET_MOD', diagramId: editing.diagramId, catId: editing.catId, causeId: editing.id, v: k })}>
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+                <div className="editor-opts">
+                  <button className={'impact-btn' + (cause.highImpact ? ' active' : '')}
+                    onClick={() => dispatch({ type: 'TOGGLE_HIGH_IMPACT', diagramId: editing.diagramId, catId: editing.catId, causeId: editing.id })}>
+                    ⬭ High Impact
+                  </button>
+                  {cause.highImpact && (
+                    <button className={'root-btn' + (diagram.criticalRootCauseId === editing.id ? ' active' : '')}
+                      onClick={() => dispatch({ type: 'SET_CRITICAL_ROOT', diagramId: editing.diagramId, causeId: editing.id })}>
+                      ★ Critical Root
+                    </button>
+                  )}
+                </div>
+                <button className="del-link" onClick={() => { dispatch({ type: 'REMOVE_CAUSE', diagramId: editing.diagramId, catId: editing.catId, causeId: editing.id }); onClose(); }}>Delete cause</button>
+              </>
+            )}
+
+            {editing.type === 'category' && cat && (
+              <>
+                <div className="popup-divider" />
+                <div className="cat-move-row">
+                  {(() => {
+                    const side = cat.side || 'top';
+                    const sameSide = diagram.categories.filter(c => (c.side || 'top') === side);
+                    const sideIdx = sameSide.findIndex(c => c.id === cat.id);
+                    return <>
+                      <button className="cat-move-btn" disabled={sideIdx <= 0} onClick={e => { e.stopPropagation(); dispatch({ type: 'MOVE_CAT', diagramId: editing.diagramId, catId: editing.id, direction: -1 }); onClose(); }}>◀</button>
+                      <button className="cat-move-btn" onClick={e => { e.stopPropagation(); dispatch({ type: 'FLIP_CAT_SIDE', diagramId: editing.diagramId, catId: editing.id }); onClose(); }}>{side === 'top' ? '↓ Bottom' : '↑ Top'}</button>
+                      <span className="cat-move-label">{side === 'top' ? 'Top' : 'Bottom'} {sideIdx + 1}/{sameSide.length}</span>
+                      <button className="cat-move-btn" disabled={sideIdx >= sameSide.length - 1} onClick={e => { e.stopPropagation(); dispatch({ type: 'MOVE_CAT', diagramId: editing.diagramId, catId: editing.id, direction: 1 }); onClose(); }}>▶</button>
+                    </>;
+                  })()}
+                </div>
+                <div className="popup-divider" />
+                <div className="cause-list">
+                  {cat.causes.map(c => (
+                    <div key={c.id} className="cause-item" onClick={() => onSwitchCause(c.id, cat.id)}>
+                      <span className="cause-item-dot" style={{ background: MOD[c.modifiability].color(getTheme()) }} />
+                      <span className="cause-item-text">{c.text}</span>
+                      {c.highImpact && <span style={{ fontSize: 9, color: 'var(--hard)', fontWeight: 700 }}>⬭</span>}
+                      {diagram.criticalRootCauseId === c.id && <span className="cause-item-star">★</span>}
+                      <button className="cause-item-del" onClick={e => { e.stopPropagation(); dispatch({ type: 'REMOVE_CAUSE', diagramId: editing.diagramId, catId: cat.id, causeId: c.id }); }}>✕</button>
+                    </div>
+                  ))}
+                  {cat.causes.length === 0 && <span style={{ fontSize: 11, color: 'var(--fg3)', fontStyle: 'italic', padding: '4px 6px' }}>No causes yet</span>}
+                </div>
+                <div className="popup-actions">
+                  <button className="add-link" onClick={() => { dispatch({ type: 'ADD_CAUSE', diagramId: editing.diagramId, catId: cat.id }); }}>+ Add cause</button>
+                  <button className="del-link" onClick={() => { dispatch({ type: 'REMOVE_CAT', diagramId: editing.diagramId, id: cat.id }); onClose(); }}>Delete category</button>
+                </div>
+              </>
+            )}
+          </div>
+        </>
+      );
+    }
+
+    // ── App ──
+    function App() {
+      const [{ past, present, future }, dispatch] = useReducer(undoReducer, null, () => ({ past: [], present: loadState(), future: [] }));
+      const canUndo = past.length > 0, canRedo = future.length > 0;
+      const [editing, setEditing] = useState(null);
+      const [zoom, setZoom] = useState(100);
+      const [activeDiagramId, setActiveDiagramId] = useState(null);
+      const [exportOpen, setExportOpen] = useState(false);
+      const containerRef = useRef(null);
+      const stageRef = useRef(null);
+      const diagramGroupsRef = useRef({});
+
+      const [themeMode, setThemeMode] = useState(() => localStorage.getItem(THEME_KEY) || 'auto');
+      const [isDark, setIsDark] = useState(() => {
+        const saved = localStorage.getItem(THEME_KEY) || 'auto';
+        if (saved === 'dark') return true;
+        if (saved === 'light') return false;
+        return window.matchMedia?.('(prefers-color-scheme:dark)').matches ?? false;
+      });
+
+      useEffect(() => {
+        const dark = themeMode === 'dark' ? true : themeMode === 'light' ? false : (window.matchMedia?.('(prefers-color-scheme:dark)').matches ?? false);
+        setIsDark(dark);
+        if (themeMode === 'auto') document.documentElement.removeAttribute('data-theme');
+        else document.documentElement.dataset.theme = themeMode;
+        localStorage.setItem(THEME_KEY, themeMode);
+        if (themeMode === 'auto') {
+          const mq = window.matchMedia('(prefers-color-scheme:dark)');
+          const handler = () => setIsDark(mq.matches);
+          mq.addEventListener('change', handler);
+          return () => mq.removeEventListener('change', handler);
+        }
+      }, [themeMode]);
+
+      const theme = isDark ? THEMES.dark : THEMES.light;
+      const cycleTheme = useCallback(() => setThemeMode(m => m === 'auto' ? 'light' : m === 'light' ? 'dark' : 'auto'), []);
+
+      useEffect(() => {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(present)); } catch(e) {}
+      }, [present]);
+
+      useEffect(() => {
+        const h = e => {
+          if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !e.shiftKey) { e.preventDefault(); dispatch({ type: 'UNDO' }); }
+          if ((e.ctrlKey || e.metaKey) && (e.key === 'Z' || (e.key === 'z' && e.shiftKey))) { e.preventDefault(); dispatch({ type: 'REDO' }); }
+          if ((e.ctrlKey || e.metaKey) && e.key === 'y') { e.preventDefault(); dispatch({ type: 'REDO' }); }
+        };
+        window.addEventListener('keydown', h);
+        return () => window.removeEventListener('keydown', h);
+      }, []);
+
+      const layouts = useMemo(() => computeAllLayouts(present), [present]);
+
+      const causeGroupsRef = useRef({});
+      const catGroupsRef = useRef({});
+      const dropIndicatorRef = useRef(null);
+      const skipClickRef = useRef(false);
+
+      useEffect(() => {
+        if (!present.diagrams.find(d => d.id === activeDiagramId)) {
+          setActiveDiagramId(present.diagrams[0]?.id || null);
+        }
+      }, [present.diagrams, activeDiagramId]);
+
+      useEffect(() => {
+        if (!containerRef.current || stageRef.current) return;
+        const el = containerRef.current;
+        const stage = new Konva.Stage({ container: el, width: el.clientWidth, height: el.clientHeight });
+        stageRef.current = stage;
+        const ro = new ResizeObserver(entries => {
+          const { width, height } = entries[0].contentRect;
+          if (width > 0 && height > 0) { stage.width(width); stage.height(height); }
+        });
+        ro.observe(el);
+        return () => { ro.disconnect(); stage.destroy(); stageRef.current = null; };
+      }, []);
+
+      const fitView = useCallback(() => {
+        const stage = stageRef.current;
+        if (!stage || layouts.length === 0) return;
+        const cw = stage.width(), ch = stage.height();
+        const bounds = computeExportBounds(layouts);
+        const scale = Math.min(cw / bounds.w, ch / bounds.h) * 0.92;
+        stage.scale({ x: scale, y: scale });
+        stage.position({ x: (cw - bounds.w * scale) / 2 - bounds.x * scale, y: (ch - bounds.h * scale) / 2 - bounds.y * scale });
+        setZoom(Math.round(scale * 100));
+      }, [layouts]);
+
+      const didFit = useRef(false);
+      useEffect(() => {
+        if (!didFit.current && stageRef.current) {
+          setTimeout(fitView, 50);
+          didFit.current = true;
+        }
+      }, [fitView]);
+
+      const prevDiagramCount = useRef(present.diagrams.length);
+      useEffect(() => {
+        if (present.diagrams.length > prevDiagramCount.current) {
+          fitView();
+        }
+        prevDiagramCount.current = present.diagrams.length;
+      }, [present.diagrams.length, fitView]);
+
+      useEffect(() => {
+        const stage = stageRef.current;
+        if (!stage) return;
+        drawDiagram(stage, layouts, present.diagrams, theme, causeGroupsRef, diagramGroupsRef, activeDiagramId, catGroupsRef);
+        const layer = stage.findOne('Layer');
+        if (layer) {
+          const indGroup = new Konva.Group({ visible: false, listening: false });
+          indGroup._rect = new Konva.Rect({ fill: 'rgba(100,200,255,0.25)', stroke: 'rgba(100,200,255,0.6)', strokeWidth: 2, cornerRadius: 2, listening: false });
+          indGroup._label = new Konva.Text({ text: '', fontSize: 11, fontFamily: FONT, fontStyle: 'bold', fill: 'rgba(100,200,255,0.9)', listening: false });
+          indGroup.add(indGroup._rect);
+          indGroup.add(indGroup._label);
+          layer.add(indGroup);
+          dropIndicatorRef.current = indGroup;
+        }
+      }, [present, layouts, activeDiagramId, isDark]);
+
+      useEffect(() => {
+        const el = containerRef.current;
+        if (!el) return;
+        let isPanning = false, panStart = null;
+        let dragCause = null, dragStartPos = null, hasDragged = false;
+        let dragDiag = null;
+        let dragCat = null;
+
+        const getContainerXY = e => {
+          const rect = el.getBoundingClientRect();
+          return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+        };
+
+        const onWheel = e => {
+          e.preventDefault();
+          const stage = stageRef.current;
+          if (!stage) return;
+          const { x: cx, y: cy } = getContainerXY(e);
+          const oldScale = stage.scaleX();
+          const mp = { x: (cx - stage.x()) / oldScale, y: (cy - stage.y()) / oldScale };
+          const dir = e.deltaY > 0 ? -1 : 1;
+          const newScale = Math.max(0.2, Math.min(3, dir > 0 ? oldScale * 1.08 : oldScale / 1.08));
+          stage.scale({ x: newScale, y: newScale });
+          stage.position({ x: cx - mp.x * newScale, y: cy - mp.y * newScale });
+          setZoom(Math.round(newScale * 100));
+          stage.batchDraw();
+        };
+
+        const onMouseDown = e => {
+          if (e.button !== 0) return;
+          const stage = stageRef.current;
+          if (!stage) return;
+          const { x: cx, y: cy } = getContainerXY(e);
+          const sp = containerToStage(stage, cx, cy);
+          const hit = hitTestAll(layouts, sp.x, sp.y);
+          if (hit && hit.type === 'cause') {
+            dragCause = hit;
+            dragStartPos = { cx, cy };
+            hasDragged = false;
+            e.preventDefault();
+          } else if (hit && hit.type === 'category') {
+            const lay = layouts.find(l => l.diagramId === hit.diagramId);
+            const catLayout = lay?.cats.find(c => c.id === hit.catId);
+            dragCat = { diagramId: hit.diagramId, catId: hit.catId, startSx: sp.x, startSy: sp.y, catCx: catLayout?.cx || 0, catCy: catLayout?.bcy || 0, originalUp: catLayout?.up };
+            dragStartPos = { cx, cy };
+            hasDragged = false;
+            e.preventDefault();
+          } else if (hit && hit.type === 'backbone') {
+            const lay = layouts.find(l => l.diagramId === hit.diagramId);
+            dragDiag = { diagramId: hit.diagramId, startOx: lay?.ox || 0, startOy: lay?.oy || 0, startSx: sp.x, startSy: sp.y };
+            dragStartPos = { cx, cy };
+            hasDragged = false;
+            setActiveDiagramId(hit.diagramId);
+            e.preventDefault();
+          } else {
+            isPanning = true;
+            panStart = { x: e.clientX - stage.x(), y: e.clientY - stage.y() };
+          }
+        };
+
+        const onMouseMove = e => {
+          const stage = stageRef.current;
+          if (!stage) return;
+          if (isPanning && panStart) {
+            stage.position({ x: e.clientX - panStart.x, y: e.clientY - panStart.y });
+            stage.batchDraw();
+            return;
+          }
+          if (dragDiag && dragStartPos) {
+            const { x: cx, y: cy } = getContainerXY(e);
+            const dx = cx - dragStartPos.cx, dy = cy - dragStartPos.cy;
+            if (!hasDragged && (dx * dx + dy * dy > 16)) hasDragged = true;
+            if (hasDragged) {
+              const sp = containerToStage(stage, cx, cy);
+              const newOx = dragDiag.startOx + (sp.x - dragDiag.startSx);
+              const newOy = dragDiag.startOy + (sp.y - dragDiag.startSy);
+              const ref = diagramGroupsRef.current[dragDiag.diagramId];
+              if (ref) { ref.position({ x: newOx, y: newOy }); ref.getLayer()?.batchDraw(); }
+              dragDiag._lastOx = newOx; dragDiag._lastOy = newOy;
+              document.body.style.cursor = 'move';
+            }
+            return;
+          }
+          if (dragCat && dragStartPos) {
+            const { x: cx, y: cy } = getContainerXY(e);
+            const dx = cx - dragStartPos.cx, dy = cy - dragStartPos.cy;
+            if (!hasDragged && (dx * dx + dy * dy > 16)) hasDragged = true;
+            if (hasDragged) {
+              const sp = containerToStage(stage, cx, cy);
+              const ref = catGroupsRef.current[dragCat.catId];
+              if (ref) {
+                const offsetX = sp.x - dragCat.startSx;
+                const offsetY = sp.y - dragCat.startSy;
+                ref.group.position({ x: offsetX, y: offsetY });
+                ref.group.opacity(0.7);
+              }
+              const lay = layouts.find(l => l.diagramId === dragCat.diagramId);
+              const ind = dropIndicatorRef.current;
+              if (lay && ind) {
+                const localX = sp.x - lay.ox, localY = sp.y - lay.oy;
+                const targetSide = localY < lay.SY ? 'top' : 'bottom';
+                const changingSide = (targetSide === 'top') !== dragCat.originalUp;
+                const sameSideCats = lay.cats.filter(c => c.up === (targetSide === 'top') && c.id !== dragCat.catId);
+                const labelText = changingSide ? (targetSide === 'top' ? '↑ TOP' : '↓ BOTTOM') : '';
+                if (sameSideCats.length > 0) {
+                  let bestIdx = 0, bestDist = Infinity;
+                  sameSideCats.forEach((cat, i) => { const d = Math.abs(localX - cat.cx); if (d < bestDist) { bestDist = d; bestIdx = i; } });
+                  const nearest = sameSideCats[bestIdx];
+                  const insertAfter = localX > nearest.cx;
+                  const indicatorX = insertAfter ? nearest.cx + nearest.bw / 2 + 10 : nearest.cx - nearest.bw / 2 - 14;
+                  const indicatorY = lay.oy + nearest.bcy - 22;
+                  ind._rect.setAttrs({ x: lay.ox + indicatorX, y: indicatorY, width: 4, height: 44 });
+                  ind._label.setAttrs({ x: lay.ox + indicatorX - 30, y: indicatorY + (targetSide === 'top' ? -18 : 48), text: labelText });
+                } else {
+                  const targetBcy = targetSide === 'top' ? 52 : lay.H - 52;
+                  ind._rect.setAttrs({ x: lay.ox + lay.TAIL + 60 + 20, y: lay.oy + targetBcy - 22, width: 80, height: 44, cornerRadius: 18 });
+                  ind._label.setAttrs({ x: lay.ox + lay.TAIL + 60 + 25, y: lay.oy + targetBcy + (targetSide === 'top' ? -38 : 28), text: targetSide === 'top' ? '↑ TOP' : '↓ BOTTOM' });
+                }
+                ind.visible(true);
+              }
+              stage.findOne('Layer')?.batchDraw();
+              document.body.style.cursor = 'grabbing';
+            }
+            return;
+          }
+          if (dragCause && dragStartPos) {
+            const { x: cx, y: cy } = getContainerXY(e);
+            const dx = cx - dragStartPos.cx, dy = cy - dragStartPos.cy;
+            if (!hasDragged && (dx * dx + dy * dy > 16)) hasDragged = true;
+            if (hasDragged) {
+              const ref = causeGroupsRef.current[dragCause.causeId];
+              if (ref) {
+                const sp = containerToStage(stage, cx, cy);
+                ref.group.position({ x: sp.x - (layouts.find(l => l.diagramId === dragCause.diagramId)?.ox || 0), y: sp.y - ref.oy });
+                ref.group.opacity(0.5);
+                ref.group.getLayer()?.batchDraw();
+              }
+              document.body.style.cursor = 'grabbing';
+            }
+            return;
+          }
+          const { x: hx, y: hy } = getContainerXY(e);
+          const sp = containerToStage(stage, hx, hy);
+          const hit = hitTestAll(layouts, sp.x, sp.y);
+          document.body.style.cursor = hit ? (hit.type === 'cause' || hit.type === 'category' ? 'grab' : hit.type === 'backbone' ? 'move' : 'pointer') : 'default';
+        };
+
+        const onMouseUp = e => {
+          const stage = stageRef.current;
+          if (isPanning) { isPanning = false; panStart = null; return; }
+          if (dragDiag) {
+            if (hasDragged && dragDiag._lastOx != null) {
+              dispatch({ type: 'MOVE_DIAGRAM', diagramId: dragDiag.diagramId, ox: Math.round(dragDiag._lastOx), oy: Math.round(dragDiag._lastOy) });
+            }
+            document.body.style.cursor = 'default';
+            dragDiag = null; dragStartPos = null; hasDragged = false;
+            return;
+          }
+          if (dragCat) {
+            if (hasDragged && stage) {
+              const ref = catGroupsRef.current[dragCat.catId];
+              if (ref) {
+                ref.group.position({ x: 0, y: 0 });
+                ref.group.opacity(1);
+              }
+              const ind = dropIndicatorRef.current;
+              if (ind) ind.visible(false);
+              stage.findOne('Layer')?.batchDraw();
+              const { x: cx, y: cy } = getContainerXY(e);
+              const sp = containerToStage(stage, cx, cy);
+              const lay = layouts.find(l => l.diagramId === dragCat.diagramId);
+              if (lay) {
+                const localX = sp.x - lay.ox, localY = sp.y - lay.oy;
+                const toSide = localY < lay.SY ? 'top' : 'bottom';
+                const sameSideCats = lay.cats.filter(c => c.up === (toSide === 'top'));
+                let bestIdx = sameSideCats.length, bestDist = Infinity;
+                sameSideCats.forEach((cat, i) => {
+                  const dist = Math.abs(localX - cat.cx);
+                  if (dist < bestDist) { bestDist = dist; bestIdx = i; }
+                });
+                if (sameSideCats.length > 0 && bestDist < Infinity) {
+                  const nearest = sameSideCats[bestIdx];
+                  if (localX > nearest.cx) bestIdx++;
+                }
+                dispatch({ type: 'REORDER_CAT', diagramId: dragCat.diagramId, catId: dragCat.catId, toSide, toIndex: bestIdx });
+              }
+            }
+            document.body.style.cursor = 'default';
+            if (hasDragged) skipClickRef.current = true;
+            dragCat = null; dragStartPos = null; hasDragged = false;
+            return;
+          }
+          if (dragCause) {
+            if (hasDragged && stage) {
+              const { x: cx, y: cy } = getContainerXY(e);
+              const sp = containerToStage(stage, cx, cy);
+              const lay = layouts.find(l => l.diagramId === dragCause.diagramId);
+              if (lay) {
+                const target = findDropTarget(lay, sp.x - lay.ox, sp.y - lay.oy);
+                if (target) {
+                  dispatch({ type: 'MOVE_CAUSE', diagramId: dragCause.diagramId, causeId: dragCause.causeId, fromCatId: dragCause.catId, toCatId: target.catId, toIndex: target.index });
+                }
+              }
+              const ref = causeGroupsRef.current[dragCause.causeId];
+              if (ref) { ref.group.opacity(1); ref.group.getLayer()?.batchDraw(); }
+            }
+            document.body.style.cursor = 'default';
+            dragCause = null;
+            dragStartPos = null;
+            hasDragged = false;
+          }
+        };
+
+        const onClick = e => {
+          if (hasDragged || skipClickRef.current) { skipClickRef.current = false; return; }
+          if (e.target.closest('.editor-popup') || e.target.closest('.editor-backdrop')) return;
+          const stage = stageRef.current;
+          if (!stage) return;
+          const { x: cx, y: cy } = getContainerXY(e);
+          const sp = containerToStage(stage, cx, cy);
+          const hit = hitTestAll(layouts, sp.x, sp.y);
+          const containerW = el.clientWidth;
+          if (!hit) { setEditing(null); setExportOpen(false); return; }
+
+          const diagramId = hit.diagramId;
+          const diagram = present.diagrams.find(d => d.id === diagramId);
+          const lay = layouts.find(l => l.diagramId === diagramId);
+          if (!diagram || !lay) return;
+          setActiveDiagramId(diagramId);
+
+          if (hit.type === 'backbone') return;
+
+          if (hit.type === 'problem') {
+            const p = stageToContainer(stage, lay.ox + lay.HEAD_X, lay.oy + lay.SY + lay.CR + 10);
+            setEditing({ type: 'problem', diagramId, value: diagram.problem, x: p.x, y: p.y, containerW });
+          } else if (hit.type === 'category') {
+            const cat = diagram.categories.find(c => c.id === hit.catId);
+            const lCat = lay.cats.find(c => c.id === hit.catId);
+            if (!cat || !lCat) return;
+            const p = stageToContainer(stage, lay.ox + lCat.cx, lay.oy + lCat.bcy + (lCat.up ? 24 : -24));
+            setEditing({ type: 'category', id: hit.catId, diagramId, value: cat.name, x: p.x - 60, y: p.y, above: !lCat.up, containerW });
+          } else if (hit.type === 'cause') {
+            const cat = diagram.categories.find(c => c.id === hit.catId);
+            const cause = cat?.causes.find(c => c.id === hit.causeId);
+            if (!cause) return;
+            const p = stageToContainer(stage, lay.ox + hit.x, lay.oy + hit.y + 15);
+            setEditing({ type: 'cause', id: hit.causeId, catId: hit.catId, diagramId, value: cause.text, x: p.x - 20, y: p.y, containerW });
+          }
+        };
+
+        el.addEventListener('wheel', onWheel, { passive: false });
+        el.addEventListener('mousedown', onMouseDown);
+        window.addEventListener('mousemove', onMouseMove);
+        window.addEventListener('mouseup', onMouseUp);
+        el.addEventListener('click', onClick);
+        return () => {
+          el.removeEventListener('wheel', onWheel);
+          el.removeEventListener('mousedown', onMouseDown);
+          window.removeEventListener('mousemove', onMouseMove);
+          window.removeEventListener('mouseup', onMouseUp);
+          el.removeEventListener('click', onClick);
+        };
+      }, [present, layouts]);
+
+      const handleSwitchCause = useCallback((causeId, catId) => {
+        if (!editing?.diagramId) return;
+        const diagram = present.diagrams.find(d => d.id === editing.diagramId);
+        if (!diagram) return;
+        const cat = diagram.categories.find(c => c.id === catId);
+        const cause = cat?.causes.find(c => c.id === causeId);
+        if (!cause) return;
+        const lay = layouts.find(l => l.diagramId === editing.diagramId);
+        const lCat = lay?.cats.find(c => c.id === catId);
+        const lCause = lCat?.causes.find(c => c.id === causeId);
+        if (!lCause || !lay || !stageRef.current) return;
+        const p = stageToContainer(stageRef.current, lay.ox + lCause.startX, lay.oy + lCause.cy + 15);
+        const containerW = containerRef.current?.clientWidth || 800;
+        setEditing({ type: 'cause', id: causeId, catId, diagramId: editing.diagramId, value: cause.text, x: p.x - 20, y: p.y, containerW });
+      }, [present, layouts, editing]);
+
+      const importRef = useRef(null);
+
+      const zoomBy = useCallback((factor) => {
+        const stage = stageRef.current;
+        if (!stage) return;
+        const cw = stage.width(), ch = stage.height();
+        const cx = cw / 2, cy = ch / 2;
+        const oldScale = stage.scaleX();
+        const mp = { x: (cx - stage.x()) / oldScale, y: (cy - stage.y()) / oldScale };
+        const newScale = Math.max(0.1, Math.min(4, oldScale * factor));
+        stage.scale({ x: newScale, y: newScale });
+        stage.position({ x: cx - mp.x * newScale, y: cy - mp.y * newScale });
+        setZoom(Math.round(newScale * 100));
+        stage.batchDraw();
+      }, []);
+
+      const handleImport = useCallback((e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const data = JSON.parse(reader.result);
+            if (data.diagrams && Array.isArray(data.diagrams)) {
+              let maxId = 100;
+              for (const d of data.diagrams) {
+                maxId = Math.max(maxId, d.id || 0);
+                for (const c of d.categories || []) {
+                  maxId = Math.max(maxId, c.id || 0);
+                  for (const cause of c.causes || []) maxId = Math.max(maxId, cause.id || 0);
+                }
+              }
+              _id = maxId + 1;
+              dispatch({ type: 'LOAD', state: data });
+            }
+          } catch (err) { /* invalid JSON */ }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      }, []);
+
+      const allCauses = present.diagrams.flatMap(d => d.categories.flatMap(c => c.causes));
+      const easyC = allCauses.filter(c => c.modifiability === 'easy').length;
+      const partC = allCauses.filter(c => c.modifiability === 'partial').length;
+      const hardC = allCauses.filter(c => c.modifiability === 'hard').length;
+      const highC = allCauses.filter(c => c.highImpact).length;
+      const critCount = present.diagrams.filter(d => d.criticalRootCauseId).length;
+
+      const editingDiagram = editing ? present.diagrams.find(d => d.id === editing.diagramId) : null;
+
+      return (
+        <div className="app">
+          <div className="toolbar">
+            <span className="toolbar-title">Fishbone Diagram</span>
+            <div className="toolbar-sep" />
+            <div className="legend">
+              <span className="legend-label">Modifiability:</span>
+              <div className="legend-item"><span className="legend-dot" style={{ background: 'var(--easy)' }} /> Easy</div>
+              <div className="legend-item"><span className="legend-dot" style={{ background: 'var(--partial)' }} /> Partial</div>
+              <div className="legend-item"><span className="legend-dot" style={{ background: 'var(--hard)' }} /> Hard</div>
+              <div className="toolbar-sep" />
+              <div className="legend-item" style={{ color: 'var(--hard)' }}>⬭ High Impact</div>
+            </div>
+            <div className="toolbar-actions">
+              <button className="btn" onClick={() => dispatch({ type: 'ADD_DIAGRAM' })}>+ Fishbone</button>
+              <button className="btn" disabled={!activeDiagramId} onClick={() => dispatch({ type: 'ADD_CAT', diagramId: activeDiagramId })}>+ Category</button>
+              <div className="toolbar-sep" />
+              <button className="btn" disabled={!canUndo} onClick={() => dispatch({ type: 'UNDO' })}>Undo</button>
+              <button className="btn" disabled={!canRedo} onClick={() => dispatch({ type: 'REDO' })}>Redo</button>
+              <button className="theme-btn" onClick={cycleTheme} title={themeMode === 'auto' ? 'Theme: Auto' : themeMode === 'light' ? 'Theme: Light' : 'Theme: Dark'}>
+                {themeMode === 'light' ? '☀' : themeMode === 'dark' ? '☾' : '◐'}
+              </button>
+              <div className="export-wrap">
+                <button className="btn btn-primary" onClick={() => setExportOpen(o => !o)}>Export ▾</button>
+                {exportOpen && (
+                  <div className="export-menu">
+                    <button onClick={() => { doExportSVG(layouts, present.diagrams, theme); setExportOpen(false); }}>SVG <span className="export-sub">Vector, scalable</span></button>
+                    <button onClick={() => { doExportRaster(layouts, present.diagrams, 'png', false, theme); setExportOpen(false); }}>PNG <span className="export-sub">PowerPoint, slides</span></button>
+                    <button onClick={() => { doExportRaster(layouts, present.diagrams, 'jpeg', false, theme); setExportOpen(false); }}>JPEG <span className="export-sub">Publishing, web</span></button>
+                    <div className="export-sep" />
+                    <button onClick={() => { doExportRaster(layouts, present.diagrams, 'png', true, theme); setExportOpen(false); }}>Copy as PNG</button>
+                    <div className="export-sep" />
+                    <button onClick={() => { doExportJSON(present); setExportOpen(false); }}>Save as JSON <span className="export-sub">Re-importable</span></button>
+                    <button onClick={() => { importRef.current?.click(); setExportOpen(false); }}>Import from JSON</button>
+                  </div>
+                )}
+              </div>
+              <input ref={importRef} type="file" accept=".json" style={{ display: 'none' }} onChange={handleImport} />
+            </div>
+          </div>
+
+          <div style={{ flex: 1, position: 'relative', overflow: 'hidden', minHeight: 0 }}>
+            <div className="canvas-wrap" ref={containerRef} />
+            {present.diagrams.length === 0 && (
+              <div className="welcome">
+                <div className="welcome-icon">⟨⟩</div>
+                <h2>Fishbone Diagram Editor</h2>
+                <p>Create cause-and-effect diagrams to identify and organize root causes using the Ishikawa method.</p>
+                <div className="welcome-actions">
+                  <button className="btn btn-primary" onClick={() => dispatch({ type: 'ADD_DIAGRAM' })}>+ New Fishbone</button>
+                  <button className="btn" onClick={() => importRef.current?.click()}>Import</button>
+                </div>
+              </div>
+            )}
+            {present.diagrams.length > 0 && (
+              <div className="zoom-controls">
+                <button className="zoom-btn" onClick={() => zoomBy(1 / 1.25)}>−</button>
+                <span className="zoom-pct">{zoom}%</span>
+                <button className="zoom-btn" onClick={() => zoomBy(1.25)}>+</button>
+                <div className="zoom-sep" />
+                <button className="zoom-btn" onClick={fitView} title="Fit to view">⊡</button>
+              </div>
+            )}
+            {editing && (
+              <EditorPopup
+                editing={editing}
+                diagram={editingDiagram}
+                dispatch={dispatch}
+                onClose={() => setEditing(null)}
+                onSwitchCause={handleSwitchCause}
+                numDiagrams={present.diagrams.length}
+              />
+            )}
+          </div>
+
+          <div className="status-bar">
+            <span className="stat">{present.diagrams.length} fishbone{present.diagrams.length !== 1 ? 's' : ''}</span>
+            <span className="stat">
+              <span className="stat-dot" style={{ background: 'var(--easy)' }} />
+              Easy <b>{easyC}</b>
+            </span>
+            <span className="stat">
+              <span className="stat-dot" style={{ background: 'var(--partial)' }} />
+              Partial <b>{partC}</b>
+            </span>
+            <span className="stat">
+              <span className="stat-dot" style={{ background: 'var(--hard)' }} />
+              Hard <b>{hardC}</b>
+            </span>
+            {highC > 0 && <span className="stat" style={{ color: 'var(--hard)', fontWeight: 600 }}>⬭ High Impact <b>{highC}</b></span>}
+            {critCount > 0 && <span className="crit-tag">★ {critCount} Critical Root</span>}
+          </div>
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
+  </script>
+</body>
+</html>
