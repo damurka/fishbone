@@ -136,13 +136,6 @@ export default function App() {
     prevDiagramCount.current = present.diagrams.length;
   }, [present.diagrams.length, fitView]);
 
-  const prevLayoutKey = useRef('');
-  useEffect(() => {
-    const key = layouts.map(l => `${l.diagramId}:${l.W}x${l.H}:${l.cats.reduce((s, c) => s + c.causes.length, 0)}`).join('|');
-    if (prevLayoutKey.current && prevLayoutKey.current !== key) setTimeout(fitView, 30);
-    prevLayoutKey.current = key;
-  }, [layouts, fitView]);
-
   const prevActiveId = useRef(activeDiagramId);
   useEffect(() => {
     if (prevActiveId.current !== activeDiagramId && activeDiagramId != null) setTimeout(fitView, 30);

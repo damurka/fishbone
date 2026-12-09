@@ -11,9 +11,9 @@ export function computeLayout(diagram: Diagram): Omit<DiagramLayout, 'diagramId'
   const botCats = catsWithSide.filter(c => c.side === 'bottom');
   const maxTopCauses = topCats.reduce((m, c) => Math.max(m, c.causes.length), 0);
   const maxBotCauses = botCats.reduce((m, c) => Math.max(m, c.causes.length), 0);
-  const MIN_CAUSE_SPACING = 32;
-  const minHalfTop = Math.max(250, maxTopCauses * MIN_CAUSE_SPACING + 100);
-  const minHalfBot = Math.max(250, maxBotCauses * MIN_CAUSE_SPACING + 100);
+  const MIN_CAUSE_SPACING = 40;
+  const minHalfTop = Math.max(300, maxTopCauses * MIN_CAUSE_SPACING + 120);
+  const minHalfBot = Math.max(300, maxBotCauses * MIN_CAUSE_SPACING + 120);
   const H = Math.max(700, (minHalfTop + minHalfBot));
   const maxPerSide = Math.max(topCats.length, botCats.length, 1);
   const W = Math.max(1200, maxPerSide * 340 + 380);
