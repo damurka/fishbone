@@ -48,7 +48,7 @@ export function drawDiagram(
     }
 
     dg.add(new Konva.Text({ x: 0, y: 8, width: divX, text: 'ROOT CAUSES', fontSize: 10, fontFamily: FONT_HEADING, fontStyle: 'bold', fill: theme.fg3, align: 'center', letterSpacing: 2.5, listening: NL }));
-    dg.add(new Konva.Text({ x: divX, y: 8, width: W - divX, text: 'PRIMARY CAUSE', fontSize: 10, fontFamily: FONT_HEADING, fontStyle: 'bold', fill: theme.fg3, align: 'center', letterSpacing: 2.5, listening: NL }));
+    dg.add(new Konva.Text({ x: divX, y: 8, width: W - divX, text: 'PROBLEM', fontSize: 10, fontFamily: FONT_HEADING, fontStyle: 'bold', fill: theme.fg3, align: 'center', letterSpacing: 2.5, listening: NL }));
     dg.add(new Konva.Line({ points: [divX, 28, divX, H - 10], stroke: theme.fg3, strokeWidth: 1, dash: [6, 4], listening: NL }));
 
     dg.add(new Konva.Line({ points: [TAIL + 8, SY, TAIL - 28, SY - 32, TAIL - 2, SY, TAIL - 28, SY + 32], fill: theme.strFill, closed: true, listening: NL }));
@@ -56,8 +56,7 @@ export function drawDiagram(
 
     dg.add(new Konva.Circle({ x: HEAD_X, y: SY, radius: CR, fill: theme.strFill, listening: NL }));
     dg.add(new Konva.Circle({ x: HEAD_X, y: SY, radius: CR + 3, stroke: theme.accent, strokeWidth: 2.5, fill: undefined as unknown as string, listening: NL }));
-    dg.add(new Konva.Text({ x: HEAD_X - 40, y: SY - CR - 22, text: 'PROBLEM', fontSize: 9, fontFamily: FONT_HEADING, fontStyle: 'bold', fill: theme.fg3, letterSpacing: 1.8, width: 80, align: 'center', listening: NL }));
-    const probWords = (state.problem || 'Problem').split(' ');
+    const probWords = (state.problem || 'Primary Cause').split(' ');
     const probLines: string[] = []; let cur = '';
     for (const w of probWords) { const t = cur ? cur + ' ' + w : w; if (t.length * 8 > CR * 1.5 && cur) { probLines.push(cur); cur = w; } else cur = t; }
     if (cur) probLines.push(cur);

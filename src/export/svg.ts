@@ -19,7 +19,7 @@ export function generateSVG(layouts: DiagramLayout[], diagrams: Diagram[], theme
     s += `<g transform="translate(${layout.ox},${layout.oy})">`;
 
     s += `<text x="${divX / 2}" y="20" text-anchor="middle" fill="${T.fg3}" font-size="11" font-weight="700" font-family="${FONT}" letter-spacing="2">ROOT CAUSES</text>`;
-    s += `<text x="${divX + (W - divX) / 2}" y="20" text-anchor="middle" fill="${T.fg3}" font-size="11" font-weight="700" font-family="${FONT}" letter-spacing="2">PRIMARY CAUSE</text>`;
+    s += `<text x="${divX + (W - divX) / 2}" y="20" text-anchor="middle" fill="${T.fg3}" font-size="11" font-weight="700" font-family="${FONT}" letter-spacing="2">PROBLEM</text>`;
     s += `<line x1="${divX}" y1="28" x2="${divX}" y2="${H - 10}" stroke="${T.fg3}" stroke-width="1" stroke-dasharray="6,4"/>`;
     s += `<polygon points="${TAIL + 8},${SY} ${TAIL - 28},${SY - 32} ${TAIL - 2},${SY} ${TAIL - 28},${SY + 32}" fill="${T.strFill}"/>`;
     const tipX = HEAD_X - CR;
@@ -27,8 +27,7 @@ export function generateSVG(layouts: DiagramLayout[], diagrams: Diagram[], theme
     const aLen = 20, aW = 7;
     s += `<polygon points="${tipX},${SY} ${tipX - aLen},${SY - aW} ${tipX - aLen},${SY + aW}" fill="${T.strFill}"/>`;
     s += `<circle cx="${HEAD_X}" cy="${SY}" r="${CR}" fill="${T.strFill}"/>`;
-    s += `<text x="${HEAD_X}" y="${SY - CR - 10}" text-anchor="middle" fill="${T.fg3}" font-size="9" font-weight="700" font-family="${FONT}" letter-spacing="1.8">PROBLEM</text>`;
-    const probWords = (state.problem || 'Problem').split(' ');
+    const probWords = (state.problem || 'Primary Cause').split(' ');
     const pLines: string[] = []; let pc = '';
     for (const w of probWords) { const t = pc ? pc + ' ' + w : w; if (t.length * 8 > CR * 1.5 && pc) { pLines.push(pc); pc = w; } else pc = t; } if (pc) pLines.push(pc);
     s += `<text text-anchor="middle" fill="${T.onStr}" font-size="14" font-weight="700" font-family="${FONT}">`;
