@@ -16,10 +16,11 @@ export function computeLayout(diagram: Diagram): Omit<DiagramLayout, 'diagramId'
   const minHalfBot = Math.max(300, maxBotCauses * MIN_CAUSE_SPACING + 120);
   const H = Math.max(700, (minHalfTop + minHalfBot));
   const maxPerSide = Math.max(topCats.length, botCats.length, 1);
-  const W = Math.max(1200, maxPerSide * 340 + 380);
+  const EFW = 160, EFH = 60;
+  const W = Math.max(1400, maxPerSide * 340 + 580);
   const SY = H / 2;
   const TAIL = 55, CR = 58;
-  const HEAD_X = W - 100;
+  const HEAD_X = W - EFW - 80;
   const SP_S = TAIL + 5, SP_E = HEAD_X - CR - 15;
   const divX = SP_E + 10;
   const AREA_L = TAIL + 60, AREA_W = SP_E - AREA_L - 40;
@@ -52,7 +53,9 @@ export function computeLayout(diagram: Diagram): Omit<DiagramLayout, 'diagramId'
   }
 
   const cats = [...layoutSide(topCats, true), ...layoutSide(botCats, false)];
-  return { W, H, SY, TAIL, SP_S, SP_E, HEAD_X, CR, divX, cats, CL, topCount: topCats.length, botCount: botCats.length };
+  const EFX = HEAD_X + CR + 30;
+  const EFY = SY - EFH / 2;
+  return { W, H, SY, TAIL, SP_S, SP_E, HEAD_X, CR, divX, cats, CL, topCount: topCats.length, botCount: botCats.length, EFX, EFY, EFW, EFH };
 }
 
 export function computeAllLayouts(state: AppState): DiagramLayout[] {

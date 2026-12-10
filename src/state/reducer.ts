@@ -11,6 +11,7 @@ type InnerAction = Exclude<DiagramAction, { type: 'ADD_DIAGRAM' | 'REMOVE_DIAGRA
 function diagramReducer(state: Diagram, a: InnerAction): Diagram {
   switch (a.type) {
     case 'SET_PROBLEM': return { ...state, problem: a.v };
+    case 'SET_EFFECT': return { ...state, effect: a.v };
     case 'ADD_CAT': {
       const topCount = state.categories.filter(c => c.side === 'top').length;
       const botCount = state.categories.filter(c => c.side === 'bottom').length;

@@ -411,6 +411,9 @@ export default function App() {
       if (hit.type === 'problem') {
         const p = stageToContainer(stage, lay.ox + lay.HEAD_X, lay.oy + lay.SY + lay.CR + 10);
         setEditing({ type: 'problem', diagramId, value: diagram.problem, x: p.x, y: p.y, containerW });
+      } else if (hit.type === 'effect') {
+        const p = stageToContainer(stage, lay.ox + lay.EFX + lay.EFW / 2, lay.oy + lay.EFY + lay.EFH + 10);
+        setEditing({ type: 'effect', diagramId, value: diagram.effect || '', x: p.x, y: p.y, containerW });
       } else if (hit.type === 'category') {
         const cat = diagram.categories.find(c => c.id === hit.catId);
         const lCat = lay.cats.find(c => c.id === hit.catId);

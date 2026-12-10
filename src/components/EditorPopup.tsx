@@ -27,6 +27,7 @@ export default function EditorPopup({ editing, diagram, dispatch, onClose, onSwi
     const v = value.trim();
     if (!v) { onClose(); return; }
     if (editing.type === 'problem') dispatch({ type: 'SET_PROBLEM', diagramId: editing.diagramId, v });
+    else if (editing.type === 'effect') dispatch({ type: 'SET_EFFECT', diagramId: editing.diagramId, v });
     else if (editing.type === 'category') dispatch({ type: 'RENAME_CAT', diagramId: editing.diagramId, id: editing.id!, v });
     else if (editing.type === 'cause') dispatch({ type: 'SET_TEXT', diagramId: editing.diagramId, catId: editing.catId!, causeId: editing.id!, v });
     onClose();

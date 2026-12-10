@@ -2,7 +2,8 @@ import type { DiagramLayout, DropTarget, HitResult, HitResultWithDiagram } from 
 import Konva from 'konva';
 
 export function hitTest(layout: DiagramLayout, sx: number, sy: number): HitResult | null {
-  const { HEAD_X, SY, CR, TAIL, cats } = layout;
+  const { HEAD_X, SY, CR, TAIL, cats, EFX, EFY, EFW, EFH } = layout;
+  if (sx >= EFX && sx <= EFX + EFW && sy >= EFY && sy <= EFY + EFH) return { type: 'effect' };
   const dx = sx - HEAD_X, dy = sy - SY;
   if (dx * dx + dy * dy <= CR * CR) return { type: 'problem' };
   for (const cat of cats) {

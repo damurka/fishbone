@@ -17,6 +17,7 @@ export interface Diagram {
   ox: number;
   oy: number;
   problem: string;
+  effect?: string;
   criticalRootCauseId: number | null;
   categories: Category[];
 }
@@ -69,6 +70,10 @@ export interface DiagramLayout {
   diagramId: number;
   ox: number;
   oy: number;
+  EFX: number;
+  EFY: number;
+  EFW: number;
+  EFH: number;
 }
 
 export interface ExportBounds {
@@ -98,6 +103,8 @@ export interface Theme {
 export type HitResult = {
   type: 'problem';
 } | {
+  type: 'effect';
+} | {
   type: 'category';
   catId: number;
   x: number;
@@ -115,7 +122,7 @@ export type HitResult = {
 export type HitResultWithDiagram = HitResult & { diagramId: number };
 
 export interface EditingState {
-  type: 'problem' | 'category' | 'cause';
+  type: 'problem' | 'effect' | 'category' | 'cause';
   diagramId: number;
   id?: number;
   catId?: number;
@@ -133,6 +140,7 @@ export interface DropTarget {
 
 export type DiagramAction =
   | { type: 'SET_PROBLEM'; diagramId: number; v: string }
+  | { type: 'SET_EFFECT'; diagramId: number; v: string }
   | { type: 'ADD_CAT'; diagramId: number }
   | { type: 'REMOVE_CAT'; diagramId: number; id: number }
   | { type: 'RENAME_CAT'; diagramId: number; id: number; v: string }

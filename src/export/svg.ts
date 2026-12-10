@@ -15,11 +15,11 @@ export function generateSVG(layouts: DiagramLayout[], diagrams: Diagram[], theme
 
   layouts.forEach((layout, idx) => {
     const state = diagrams[idx];
-    const { W, H, SY, TAIL, HEAD_X, CR, divX, cats } = layout;
+    const { W, H, SY, TAIL, HEAD_X, CR, divX, cats, EFX, EFY, EFW, EFH } = layout;
     s += `<g transform="translate(${layout.ox},${layout.oy})">`;
 
     s += `<text x="${divX / 2}" y="20" text-anchor="middle" fill="${T.fg3}" font-size="11" font-weight="700" font-family="${FONT}" letter-spacing="2">ROOT CAUSES</text>`;
-    s += `<text x="${divX + (W - divX) / 2}" y="20" text-anchor="middle" fill="${T.fg3}" font-size="11" font-weight="700" font-family="${FONT}" letter-spacing="2">PROBLEM</text>`;
+    s += `<text x="${divX + (W - divX) / 2}" y="20" text-anchor="middle" fill="${T.fg3}" font-size="11" font-weight="700" font-family="${FONT}" letter-spacing="2">PRIMARY CAUSE</text>`;
     s += `<line x1="${divX}" y1="28" x2="${divX}" y2="${H - 10}" stroke="${T.fg3}" stroke-width="1" stroke-dasharray="6,4"/>`;
     s += `<polygon points="${TAIL + 8},${SY} ${TAIL - 28},${SY - 32} ${TAIL - 2},${SY} ${TAIL - 28},${SY + 32}" fill="${T.strFill}"/>`;
     const tipX = HEAD_X - CR;
@@ -33,6 +33,15 @@ export function generateSVG(layouts: DiagramLayout[], diagrams: Diagram[], theme
     s += `<text text-anchor="middle" fill="${T.onStr}" font-size="14" font-weight="700" font-family="${FONT}">`;
     pLines.forEach((ln, i) => { s += `<tspan x="${HEAD_X}" y="${SY + (i - (pLines.length - 1) / 2) * 18}" dominant-baseline="central">${esc(ln)}</tspan>`; });
     s += `</text>`;
+
+    s += `<line x1="${HEAD_X + CR + 3}" y1="${SY}" x2="${EFX - 2}" y2="${SY}" stroke="${T.accent}" stroke-width="2" stroke-dasharray="4,3" marker-end="url(#efArr)"/>`;
+    s += `<defs><marker id="efArr" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><polygon points="0,0 8,3 0,6" fill="${T.accent}"/></marker></defs>`;
+    s += `<rect x="${EFX}" y="${EFY}" width="${EFW}" height="${EFH}" rx="8" fill="${T.surface}" stroke="${T.accent}" stroke-width="2"/>`;
+    s += `<text x="${EFX + EFW / 2}" y="${EFY - 6}" text-anchor="middle" fill="${T.fg3}" font-size="9" font-weight="700" font-family="${FONT}" letter-spacing="1.8">PROBLEM</text>`;
+    const effectText = state.effect || '';
+    if (effectText) {
+      s += `<text x="${EFX + EFW / 2}" y="${SY + 1}" text-anchor="middle" dominant-baseline="central" fill="${T.fg}" font-size="13" font-weight="700" font-family="${FONT}">${esc(effectText)}</text>`;
+    }
 
     cats.forEach(cat => {
       const ba = cat.ba, bLen = 13, bW = 5;

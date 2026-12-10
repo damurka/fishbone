@@ -38,7 +38,7 @@ export function drawDiagram(
   layouts.forEach((layout, idx) => {
     const state = diagrams[idx];
     const dg = new Konva.Group({ x: layout.ox, y: layout.oy });
-    const { W, H, SY, TAIL, HEAD_X, CR, divX, cats } = layout;
+    const { W, H, SY, TAIL, HEAD_X, CR, divX, cats, EFX, EFY, EFW, EFH } = layout;
 
     if (layouts.length > 1 && layout.diagramId === activeDiagramId) {
       dg.add(new Konva.Rect({ x: -4, y: -4, width: W + 8, height: H + 8, stroke: theme.accent, strokeWidth: 1.5, dash: [8, 4], cornerRadius: 10, listening: NL }));
@@ -48,7 +48,7 @@ export function drawDiagram(
     }
 
     dg.add(new Konva.Text({ x: 0, y: 8, width: divX, text: 'ROOT CAUSES', fontSize: 10, fontFamily: FONT_HEADING, fontStyle: 'bold', fill: theme.fg3, align: 'center', letterSpacing: 2.5, listening: NL }));
-    dg.add(new Konva.Text({ x: divX, y: 8, width: W - divX, text: 'PROBLEM', fontSize: 10, fontFamily: FONT_HEADING, fontStyle: 'bold', fill: theme.fg3, align: 'center', letterSpacing: 2.5, listening: NL }));
+    dg.add(new Konva.Text({ x: divX, y: 8, width: W - divX, text: 'PRIMARY CAUSE', fontSize: 10, fontFamily: FONT_HEADING, fontStyle: 'bold', fill: theme.fg3, align: 'center', letterSpacing: 2.5, listening: NL }));
     dg.add(new Konva.Line({ points: [divX, 28, divX, H - 10], stroke: theme.fg3, strokeWidth: 1, dash: [6, 4], listening: NL }));
 
     dg.add(new Konva.Line({ points: [TAIL + 8, SY, TAIL - 28, SY - 32, TAIL - 2, SY, TAIL - 28, SY + 32], fill: theme.strFill, closed: true, listening: NL }));
@@ -63,6 +63,14 @@ export function drawDiagram(
     probLines.forEach((ln, i) => {
       dg.add(new Konva.Text({ x: HEAD_X - CR, y: SY + (i - (probLines.length - 1) / 2) * 18 - 7, text: ln, fontSize: 14, fontFamily: FONT_HEADING, fontStyle: 'bold', fill: theme.onStr, align: 'center', width: CR * 2, listening: NL }));
     });
+
+    dg.add(new Konva.Arrow({ points: [HEAD_X + CR + 3, SY, EFX - 2, SY], pointerLength: 8, pointerWidth: 6, fill: theme.accent, stroke: theme.accent, strokeWidth: 2, dash: [4, 3], listening: NL }));
+    dg.add(new Konva.Rect({ x: EFX, y: EFY, width: EFW, height: EFH, fill: theme.surface, stroke: theme.accent, strokeWidth: 2, cornerRadius: 8, listening: NL }));
+    dg.add(new Konva.Text({ x: EFX, y: EFY - 16, text: 'PROBLEM', fontSize: 9, fontFamily: FONT_HEADING, fontStyle: 'bold', fill: theme.fg3, letterSpacing: 1.8, width: EFW, align: 'center', listening: NL }));
+    const effectText = state.effect || 'Click to define problem';
+    const efStyle = state.effect ? 'bold' : 'italic';
+    const efFill = state.effect ? theme.fg : theme.fg3;
+    dg.add(new Konva.Text({ x: EFX + 10, y: EFY + 8, text: effectText, fontSize: 13, fontFamily: FONT_HEADING, fontStyle: efStyle, fill: efFill, width: EFW - 20, height: EFH - 16, align: 'center', verticalAlign: 'middle', listening: NL }));
 
     cats.forEach(cat => {
       const catGroup = new Konva.Group({ listening: NL });
