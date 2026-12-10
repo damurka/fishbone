@@ -138,7 +138,11 @@ export default function App() {
 
   const prevActiveId = useRef(activeDiagramId);
   useEffect(() => {
-    if (prevActiveId.current !== activeDiagramId && activeDiagramId != null) setTimeout(fitView, 30);
+    if (prevActiveId.current !== activeDiagramId) {
+      setEditing(null);
+      setCtxMenu(null);
+      if (activeDiagramId != null) setTimeout(fitView, 30);
+    }
     prevActiveId.current = activeDiagramId;
   }, [activeDiagramId, fitView]);
 
