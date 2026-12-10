@@ -56,6 +56,7 @@ export function drawDiagram(
 
     dg.add(new Konva.Circle({ x: HEAD_X, y: SY, radius: CR, fill: theme.strFill, listening: NL }));
     dg.add(new Konva.Circle({ x: HEAD_X, y: SY, radius: CR + 3, stroke: theme.accent, strokeWidth: 2.5, fill: undefined as unknown as string, listening: NL }));
+    dg.add(new Konva.Text({ x: HEAD_X - 40, y: SY - CR - 22, text: 'PROBLEM', fontSize: 9, fontFamily: FONT_HEADING, fontStyle: 'bold', fill: theme.fg3, letterSpacing: 1.8, width: 80, align: 'center', listening: NL }));
     const probWords = (state.problem || 'Problem').split(' ');
     const probLines: string[] = []; let cur = '';
     for (const w of probWords) { const t = cur ? cur + ' ' + w : w; if (t.length * 8 > CR * 1.5 && cur) { probLines.push(cur); cur = w; } else cur = t; }
@@ -93,13 +94,15 @@ export function drawDiagram(
         cg.add(textNode);
 
         if (isCritRoot) {
-          const badgeX = textNode.x() - 6;
-          const badgeText = new Konva.Text({ text: '★', fontSize: 11, fontFamily: FONT, fill: '#fff', listening: NL });
-          const bw = 16, bh = 16;
-          cg.add(new Konva.Rect({ x: badgeX - bw, y: -bh / 2, width: bw, height: bh, fill: theme.critical, cornerRadius: 3, listening: NL }));
-          badgeText.x(badgeX - bw + (bw - badgeText.width()) / 2);
-          badgeText.y(-bh / 2 + (bh - badgeText.height()) / 2);
-          cg.add(badgeText);
+          textNode.fill(theme.critical);
+          const tw = textNode.width();
+          const tx = textNode.x();
+          cg.add(new Konva.Rect({ x: tx - 3, y: -9, width: tw + 6, height: 18, fill: theme.critical, opacity: 0.12, cornerRadius: 3, listening: NL }));
+          cg.add(new Konva.Rect({ x: tx - 5, y: -9, width: 3, height: 18, fill: theme.critical, cornerRadius: 1, listening: NL }));
+          const starText = new Konva.Text({ text: '★', fontSize: 13, fontFamily: FONT, fill: theme.critical, listening: NL });
+          starText.x(tx - 6 - starText.width());
+          starText.y(-7);
+          cg.add(starText);
         }
         causeGroupsRef.current[cause.id] = { group: cg, oy: layout.oy, ox: layout.ox };
         catGroup.add(cg);

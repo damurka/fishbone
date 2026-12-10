@@ -177,6 +177,20 @@ export default function App() {
       return { x: e.clientX - rect.left, y: e.clientY - rect.top };
     };
 
+    const clampPos = (x: number, y: number, scale: number) => {
+      const bounds = computeExportBounds(layouts);
+      const cw = el.clientWidth, ch = el.clientHeight;
+      const margin = 150;
+      const dl = bounds.x * scale + x, dr = (bounds.x + bounds.w) * scale + x;
+      const dt = bounds.y * scale + y, db = (bounds.y + bounds.h) * scale + y;
+      let nx = x, ny = y;
+      if (dr < margin) nx += margin - dr;
+      if (dl > cw - margin) nx += cw - margin - dl;
+      if (db < margin) ny += margin - db;
+      if (dt > ch - margin) ny += ch - margin - dt;
+      return { x: nx, y: ny };
+    };
+
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
       const stage = stageRef.current;
@@ -187,7 +201,8 @@ export default function App() {
       const dir = e.deltaY > 0 ? -1 : 1;
       const newScale = Math.max(0.2, Math.min(3, dir > 0 ? oldScale * 1.08 : oldScale / 1.08));
       stage.scale({ x: newScale, y: newScale });
-      stage.position({ x: cx - mp.x * newScale, y: cy - mp.y * newScale });
+      const pos = clampPos(cx - mp.x * newScale, cy - mp.y * newScale, newScale);
+      stage.position(pos);
       setZoom(Math.round(newScale * 100));
       stage.batchDraw();
     };
@@ -228,7 +243,8 @@ export default function App() {
       const stage = stageRef.current;
       if (!stage) return;
       if (isPanning && panStart) {
-        stage.position({ x: e.clientX - panStart.x, y: e.clientY - panStart.y });
+        const pos = clampPos(e.clientX - panStart.x, e.clientY - panStart.y, stage.scaleX());
+        stage.position(pos);
         stage.batchDraw();
         return;
       }
@@ -469,7 +485,8 @@ export default function App() {
           const newScale = Math.max(0.2, Math.min(3, oldScale * (dist / lastTouchDist)));
           stage.scale({ x: newScale, y: newScale });
           const panDx = center.x - lastTouchCenter.x, panDy = center.y - lastTouchCenter.y;
-          stage.position({ x: cx - mp.x * newScale + panDx, y: cy - mp.y * newScale + panDy });
+          const tpos = clampPos(cx - mp.x * newScale + panDx, cy - mp.y * newScale + panDy, newScale);
+          stage.position(tpos);
           setZoom(Math.round(newScale * 100));
           stage.batchDraw();
         }
@@ -477,7 +494,8 @@ export default function App() {
         lastTouchCenter = center;
         touchPanning = false;
       } else if (e.touches.length === 1 && touchPanning) {
-        stage.position({ x: e.touches[0].clientX - touchStart.x, y: e.touches[0].clientY - touchStart.y });
+        const tp = clampPos(e.touches[0].clientX - touchStart.x, e.touches[0].clientY - touchStart.y, stage.scaleX());
+        stage.position(tp);
         stage.batchDraw();
         touchMoved = true;
       }

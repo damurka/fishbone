@@ -114,7 +114,7 @@ function reducer(state: AppState, a: DiagramAction): AppState {
       let maxBottom = 0;
       for (const d of state.diagrams) maxBottom = Math.max(maxBottom, (d.oy || 0) + 700);
       const oy = state.diagrams.length > 0 ? maxBottom + 80 : 0;
-      return { ...state, diagrams: [...state.diagrams, { id: nid(), ox: 0, oy, problem: 'New Problem', criticalRootCauseId: null, categories: TEMPLATE_CATS() }] };
+      return { ...state, diagrams: [...state.diagrams, { id: nid(), ox: 0, oy, problem: 'Primary Cause', criticalRootCauseId: null, categories: TEMPLATE_CATS() }] };
     }
     case 'REMOVE_DIAGRAM':
       return { ...state, diagrams: state.diagrams.filter(d => d.id !== a.diagramId) };

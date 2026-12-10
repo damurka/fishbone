@@ -27,6 +27,7 @@ export function generateSVG(layouts: DiagramLayout[], diagrams: Diagram[], theme
     const aLen = 20, aW = 7;
     s += `<polygon points="${tipX},${SY} ${tipX - aLen},${SY - aW} ${tipX - aLen},${SY + aW}" fill="${T.strFill}"/>`;
     s += `<circle cx="${HEAD_X}" cy="${SY}" r="${CR}" fill="${T.strFill}"/>`;
+    s += `<text x="${HEAD_X}" y="${SY - CR - 10}" text-anchor="middle" fill="${T.fg3}" font-size="9" font-weight="700" font-family="${FONT}" letter-spacing="1.8">PROBLEM</text>`;
     const probWords = (state.problem || 'Problem').split(' ');
     const pLines: string[] = []; let pc = '';
     for (const w of probWords) { const t = pc ? pc + ' ' + w : w; if (t.length * 8 > CR * 1.5 && pc) { pLines.push(pc); pc = w; } else pc = t; } if (pc) pLines.push(pc);
@@ -53,13 +54,13 @@ export function generateSVG(layouts: DiagramLayout[], diagrams: Diagram[], theme
         }
         s += `<line x1="${cause.startX}" y1="${cause.cy}" x2="${cause.endX - 7}" y2="${cause.cy}" stroke="${mc}" stroke-width="2.2" stroke-linecap="round"/>`;
         s += `<polygon points="${cause.endX},${cause.cy} ${cause.endX - 9},${cause.cy - 3.5} ${cause.endX - 9},${cause.cy + 3.5}" fill="${mc}"/>`;
-        s += `<text x="${cause.startX - 8}" y="${cause.cy + 1}" text-anchor="end" dominant-baseline="central" fill="${T.fg2}" font-size="12" font-weight="${(cause.highImpact || isCritRoot) ? 700 : 500}" font-family="${FONT}">${esc(cause.text)}</text>`;
+        s += `<text x="${cause.startX - 8}" y="${cause.cy + 1}" text-anchor="end" dominant-baseline="central" fill="${isCritRoot ? T.critical : T.fg2}" font-size="12" font-weight="${(cause.highImpact || isCritRoot) ? 700 : 500}" font-family="${FONT}">${esc(cause.text)}</text>`;
         if (isCritRoot) {
           const textW = cause.text.length * 7 + 8;
-          const badgeX = cause.startX - 8 - textW - 6;
-          const bw = 16, bh = 16;
-          s += `<rect x="${badgeX - bw}" y="${cause.cy - bh / 2}" width="${bw}" height="${bh}" rx="3" fill="${T.critical}"/>`;
-          s += `<text x="${badgeX - bw / 2}" y="${cause.cy + 1}" text-anchor="middle" dominant-baseline="central" fill="#fff" font-size="11" font-family="${FONT}">★</text>`;
+          const tx = cause.startX - 8 - textW;
+          s += `<rect x="${tx - 3}" y="${cause.cy - 9}" width="${textW + 6}" height="18" rx="3" fill="${T.critical}" opacity="0.12"/>`;
+          s += `<rect x="${tx - 5}" y="${cause.cy - 9}" width="3" height="18" rx="1" fill="${T.critical}"/>`;
+          s += `<text x="${tx - 8}" y="${cause.cy + 1}" text-anchor="end" dominant-baseline="central" fill="${T.critical}" font-size="13" font-family="${FONT}">★</text>`;
         }
       });
     });
